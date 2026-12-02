@@ -1,0 +1,42 @@
+{
+ "id": "quote-buland2-deira-20261203",
+ "note": "Buland 2 Trading – Deira showroom: CCTV, IDF, network points and Wi-Fi quotation.",
+ "clients": [
+  {
+   "name": "Buland 2 Trading",
+   "update": true,
+   "matchSitesBy": "name",
+   "address": "Mariam Building, Ground Floor, Al Soor Street\nAl Daghaya, Deira, Dubai, United Arab Emirates",
+   "creditDays": 0,
+   "openingBalance": 0,
+   "places": [
+    {"name": "Deira Showroom", "address": "Mariam Building, Ground Floor, Al Soor Street\nAl Daghaya, Deira, Dubai, United Arab Emirates"}
+   ]
+  }
+ ],
+ "docs": [
+  {
+   "type": "quotation",
+   "clientName": "Buland 2 Trading",
+   "siteName": "Deira Showroom",
+   "subject": "CCTV, IDF, network points and Wi-Fi – Deira showroom",
+   "discount": 0,
+   "taxRate": 5,
+   "notes": "Site: Deira Showroom, Mariam Building, Al Soor Street, Al Daghaya.\nCable lengths are taken as up to 30 m per point; longer runs, core drilling or false-ceiling works beyond normal access will be quoted separately after site survey.",
+   "items": [
+    {"name": "4MP IP dome camera – Hikvision DS-2CD1143G2-LIU (2.8 mm)", "desc": "4MP (2560×1440) fixed dome, Smart Hybrid Light IR / white light up to 30 m, built-in microphone\nH.265+, IP67 and IK08 rated, PoE", "qty": 2, "unit": "Nos", "price": 240, "photo": ""},
+    {"name": "Installation of new IP cameras", "desc": "Mounting, Cat6 termination, configuration, NVR integration and viewing set-up", "qty": 2, "unit": "Nos", "price": 75, "photo": ""},
+    {"name": "Camera cabling and installation", "desc": "Cat6 cable run per camera (up to 30 m) in PVC conduit / trunking, termination at both ends\nRe-installation and testing of the camera on the new cable", "qty": 6, "unit": "Nos", "price": 150, "photo": ""},
+    {"name": "Network data point – Cat6", "desc": "Cat6 UTP cable (up to 30 m) in conduit / trunking, Cat6 keystone jack with single faceplate\nTermination at both ends, labelling and testing", "qty": 8, "unit": "Nos", "price": 180, "photo": ""},
+    {"name": "Wi-Fi 6 access point – ceiling mount (TP-Link Omada EAP650 or equivalent)", "desc": "Dual-band AX3000, PoE powered, centrally managed", "qty": 2, "unit": "Nos", "price": 650, "photo": ""},
+    {"name": "Access point installation and configuration", "desc": "Cat6 cable point to the access point, ceiling mounting\nSSID, WPA2/WPA3 security, guest network and roaming set-up", "qty": 2, "unit": "Nos", "price": 150, "photo": ""},
+    {"name": "IDF rack – 12U wall-mount network cabinet (600 × 450)", "desc": "Glass front door, cooling fan, 6-way PDU, cantilever shelf, earthing", "qty": 1, "unit": "Nos", "price": 950, "photo": ""},
+    {"name": "Cat6 24-port patch panel with cable manager", "desc": "Rack-mount, 1U horizontal cable manager", "qty": 1, "unit": "Set", "price": 350, "photo": ""},
+    {"name": "16-port Gigabit PoE+ managed switch with 2 SFP ports", "desc": "Rack-mount, PoE budget for cameras and access points", "qty": 1, "unit": "Nos", "price": 1250, "photo": ""},
+    {"name": "Cat6 patch cords (0.5 m / 1 m / 2 m)", "desc": "For patch panel to switch and device connections", "qty": 1, "unit": "Lot", "price": 220, "photo": ""},
+    {"name": "IDF installation and full cable dressing", "desc": "Rack fixing, patch panel / direct cable termination, cable dressing with velcro ties\nLabelling of all points and rack ports", "qty": 1, "unit": "Job", "price": 650, "photo": ""},
+    {"name": "Testing and commissioning", "desc": "Continuity and bandwidth testing of all network points, cameras and access points\nTest results handed over on completion", "qty": 1, "unit": "Job", "price": 450, "photo": ""}
+   ]
+  }
+ ]
+}
