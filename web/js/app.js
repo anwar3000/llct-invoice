@@ -43,17 +43,18 @@ function numWords(n){
 /* ================= config & permissions ================= */
 const DEFAULT_CFG={dnEmail:'service@llct.net / mekha@llct.net',name:'LEADERS LINE TRADING LLC',address:'M05, Al Nisf, Airport Road\nDubai, UAE',phone:'04 880 5577',email:'anwar@llct.net',website:'www.llct.net  ·  www.o2iot.ae',taxId:'100362683300003',taxIdLabel:'TRN',
   currency:'AED',currencyName:'dirhams',minorName:'fils',taxLabel:'VAT',taxRate:5,
-  prefix:{quotation:'QTN',invoice:'INV',proforma:'PFI',delivery:'DLN',receipt:'RCT'},seqStart:{quotation:1,invoice:1,delivery:1},validDays:15,dueDays:30,
+  prefix:{quotation:'QTN',invoice:'INV',proforma:'PFI',delivery:'DLN',receipt:'RCT',purchase:'PO'},seqStart:{quotation:1,invoice:1,delivery:1},validDays:15,dueDays:30,
   terms:{quotation:'Prices valid for 15 days from the quotation date.\nDelivery: 3–5 working days from confirmed order.\nPayment: 50% advance, balance on delivery.',
          invoice:'Payment due within 30 days of invoice date.\nPlease quote the invoice number with your payment.',
          proforma:'This is a proforma invoice requesting an advance payment. It is not a tax invoice.\nA tax invoice will be issued once the advance is received.\nWork / order will be processed on receipt of the advance.',
-         delivery:'Goods received in good condition. Please check serial numbers against this note.'},
+         delivery:'Goods received in good condition. Please check serial numbers against this note.',
+         purchase:'Please supply the items as per the description, quantity and rates above.\nQuote our PO number on your delivery note and tax invoice.\nGoods must be new, original and under the manufacturer\'s warranty.\nPayment as per the agreed terms, against the original tax invoice and signed delivery note.'},
   photoSize:'M',docStyle:'clean',docFont:'gothic',gps:'',tagline:'SECURITY | IoT | AUTOMATION | SOLUTIONS',stamp:'',bank:'Account name: LEADERS LINE TRADING LLC\nWIO Bank, Dubai · IBAN AE250860000009674830642\nRAK Bank (Amal), Dubai · Account 8882060635901 · IBAN AE510400008882060635901',brand:'#B8285E',charcoal:'#17375F',logo:'assets/logo.png',signature:'',signName:'',showPricesOnDN:false};
 const PERMS=[
   ['quotation','Create & edit quotations'],['invoice','Create & edit invoices'],['delivery','Create delivery notes'],
   ['deliver','Complete deliveries (scan & sign)'],['payments','Record payments'],['clients','Manage clients & products'],
   ['reports','View accounts & statements'],['viewAll','See documents made by others'],['delete','Delete documents'],
-  ['pricing','Price list: cost, markup & vendor (full access)']];
+  ['pricing','Price list: cost, markup & vendor (full access)'],['purchase','Create & edit purchase orders (suppliers)']];
 const EMP_DEFAULT={delivery:true,deliver:true};
 // One delivery-note form, three names. Numbering shares one running sequence.
 const REPORT={
@@ -78,7 +79,17 @@ const docTitle=d=>d.type==='delivery'?rep(d).t:isPF(d)?PF.t:TYPE[d.type].t;
 const docAbbr=d=>d.type==='delivery'?rep(d).a:isPF(d)?PF.a:TYPE[d.type].a;
 const docTab=d=>d&&(isPF(d)?'proforma':d.type==='delivery'&&(d.reportType||'delivery')!=='delivery'?'service':d.type);
 const stClass=x=>/install|attend/i.test(x)?'ins':/partial|follow|temporary/i.test(x)?'part':/pending/i.test(x)?'pend':'del';
-const TYPE={quotation:{t:'Quotation',p:'Quotations',a:'QT',c:'q'},invoice:{t:'Tax Invoice',p:'Invoices',a:'INV',c:'i'},delivery:{t:'Delivery Note',p:'Delivery notes',a:'DN',c:'d'}};
+const TYPE={quotation:{t:'Quotation',p:'Quotations',a:'QT',c:'q'},invoice:{t:'Tax Invoice',p:'Invoices',a:'INV',c:'i'},delivery:{t:'Delivery Note',p:'Delivery notes',a:'DN',c:'d'},
+  // Purchase order to a supplier. The supplier is kept in d.client (name, contact, address, phone, email, TRN) with no clientId,
+  // so it never touches client balances or statements.
+  purchase:{t:'Purchase Order',p:'Purchase orders',a:'PO',c:'po'}};
+const isPO=d=>!!d&&d.type==='purchase';
+const PO_ST={draft:'',sent:'brand',confirmed:'brand','part received':'warn',received:'good',cancelled:'bad'};
+// Suppliers seen before (earlier POs with full details, then price-list vendors and accounts parties) for the supplier box.
+function knownSuppliers(){const m=new Map();
+  S.docs.filter(x=>isPO(x)&&x.client&&x.client.name).sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(x=>{const k=x.client.name.trim().toLowerCase();if(!m.has(k))m.set(k,x.client)});
+  [...(S.pricing||[]).map(p=>p.vendor),...(S.acct||[]).filter(e=>e.type==='expense').map(e=>e.party)].forEach(n=>{n=String(n||'').trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),{name:n})});
+  return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name))}
 
 const S={activity:[],pend:[],pricing:[],prices:[],pricingCfg:{markup:40,round:0},plSel:[],logins:[],acct:[],drv:[],acctOpen:{},acctParties:{},petty:[],sites:[],projects:{},counters:{},cfg:clone(DEFAULT_CFG),clients:[],products:[],docs:[],payments:[],users:{},access:{},
   me:{id:null,role:'loading',perms:{}},view:'home',params:{}};
@@ -258,6 +269,7 @@ function docStatus(d){
     const m={draft:'',sent:'brand',cancelled:'bad'};return [d.status||'draft',m[d.status||'draft']||'']}
   if(d.type==='invoice')return invStatus(d);
   if(d.type==='delivery')return d.delivery&&d.delivery.signedAt?['delivered','good']:['pending','warn'];
+  if(isPO(d))return [d.status||'draft',PO_ST[d.status||'draft']||''];
   const m={draft:'',sent:'brand',accepted:'good',rejected:'bad'};return [d.status||'draft',m[d.status||'draft']];
 }
 function clientBalance(cid){
@@ -460,7 +472,7 @@ const ICO={pin:'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z M12 6.5a2.5 2.5
   gps:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 7a5 5 0 110 10a5 5 0 110-10z M12 11a1 1 0 110 2a1 1 0 110-2z'};
 const ico=(n,color)=>`<img class="ic" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='${color||'#17375F'}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${ICO[n]||ICO.doc}'/></svg>`)}">`;
 const icoFor=k=>/^contact|received by/i.test(k)?'user':/^bank/i.test(k)?'building':/mobile|phone/i.test(k)?'phone':/mail/i.test(k)?'mail':/due|valid/i.test(k)?'calchk':/date|period/i.test(k)?'cal':/sales|techn/i.test(k)?'user':/time|credit/i.test(k)?'clock':'doc';
-const subFor=d=>d.type==='quotation'?'Thank you for your enquiry':isPF(d)?'Advance payment request':d.type==='invoice'?'Thank you for your business':({delivery:'Goods delivered as listed',service:'Service visit report',callout:'Call-out attendance'})[d.reportType||'delivery'];
+const subFor=d=>isPO(d)?'Please supply the following':d.type==='quotation'?'Thank you for your enquiry':isPF(d)?'Advance payment request':d.type==='invoice'?'Thank you for your business':({delivery:'Goods delivered as listed',service:'Service visit report',callout:'Call-out attendance'})[d.reportType||'delivery'];
 function detHtml(det){
   if(!isPrem())return `<div class="box dg">${det.map(([k,v])=>`<span>${h(k)}</span><span>${h(v)}</span>`).join('')}</div>`;
   return `<div class="box pdet">${det.map(([k,v],i)=>`<div class="pr"><span class="pico ${i%2?'pk2':''}">${ico(icoFor(k),i%2?S.cfg.brand:S.cfg.charcoal)}</span><span class="pk">${h(k)}</span><span class="pv${String(v).length>44?' wrap':String(v).length>32?' sm':''}">${h(v)}</span></div>`).join('')}</div>`;
@@ -485,13 +497,15 @@ function _renderSheet(d){
   const pf=isPF(d),adv=pf?advanceOf(d):null;const title=pf?PF.t:d.type==='invoice'?(+t.rate?'Tax Invoice':'Invoice'):docTitle(d);const R=rep(d);const isSvc=isDN&&(d.reportType||'delivery')!=='delivery';
   const src=d.sourceId&&S.docs.find(x=>x.id===d.sourceId);
   const det=[['Date',fdate(d.date)]];
-  if(d.type==='invoice'&&d.dueDate)det.push([pf?'Advance due by':'Due date',fdate(d.dueDate)]);
+  const po=isPO(d);
+  if((d.type==='invoice'||po)&&d.dueDate)det.push([po?'Required by':pf?'Advance due by':'Due date',fdate(d.dueDate)]);
   if(isQ&&d.validUntil)det.push(['Valid until',fdate(d.validUntil)]);
-  if(d.ref)det.push([isQ?'Your ref':'LPO / Ref',d.ref]);
+  if(d.ref)det.push([isQ?'Your ref':po?'Our ref':'LPO / Ref',d.ref]);
+  if(po&&d.payTerms)det.push(['Payment terms',d.payTerms]);
   if(d.contactName)det.push(['Contact',d.contactName]);
   if(d.contactMobile||d.contactEmail)det.push([d.contactMobile&&d.contactEmail?'Mobile / Email':d.contactMobile?'Mobile':'Email',[d.contactMobile,d.contactEmail].filter(Boolean).join('  |  ')]);
   if(src)det.push([(isPF(src)?'Proforma':src.type==='quotation'?'Quotation':docAbbr(src))+' ref',src.number]);
-  if(d.salesperson)det.push(['Salesperson',d.salesperson]);
+  if(d.salesperson)det.push([po?'Requested by':'Salesperson',d.salesperson]);
   if(isSvc&&d.technician)det.push(['Technician',d.technician]);
   if(isSvc&&(d.timeIn||d.timeOut))det.push(['Time in / out',[d.timeIn||'—',d.timeOut||'—'].join(' – ')]);
   let rows=(d.items||[]).map((i,n)=>{
@@ -520,11 +534,12 @@ function _renderSheet(d){
     :!(d.items||[]).length?'':`<div class="tot"><div class="tr"><span>Total items</span><span class="m">${(d.items||[]).length}</span></div><div class="tr"><span>Total quantity</span><span class="m">${(d.items||[]).reduce((s,i)=>s+(+i.qty||0),0)}</span></div><div class="tr"><span>Serials recorded</span><span class="m">${(d.items||[]).reduce((s,i)=>s+(i.serials||[]).length,0)}</span></div></div>`;
   const dl=d.delivery||{};
   const right=isDN?`<div class="sig"><div class="img">${dl.signature?`<img src="${h(dl.signature)}" alt="">`:''}</div><div class="ln"><b>${h(R.sign)}: ${h(dl.receiver||'')}</b>${dl.signedAt?`<br><i style="color:#2F8A57;font-style:normal">${h(R.ok)}</i>`:''}${hasGPS(dl.gps)?`<br><span class="m" style="font-size:9px">Signed at GPS ${fmtGPS(dl.gps)}</span>`:''}<br>${dl.receiverPhone?h(dl.receiverPhone)+' · ':''}${dl.signedAt?fdt(dl.signedAt):'Name, signature & date'}</div></div>`
-    :`<div class="sig"><div class="img"></div><div class="ln"><b>${isQ?'Accepted by':'Received by'}</b><br>Name, signature, company stamp & date</div></div>`;
+    :`<div class="sig"><div class="img"></div><div class="ln"><b>${isQ?'Accepted by':po?'Supplier acceptance':'Received by'}</b><br>Name, signature, company stamp & date</div></div>`;
   return `<div class="sheet${docCls()}" data-client="${h(cl.name||'')}" data-site="${h(d.deliveryAddress||d.subject||'')}" data-ref="${h(d.ref||'')}" style="--b:${h(c.brand)};--c:${h(c.charcoal)}">${sheetHead(title,d.number,isPrem()?subFor(d):'')}
-  <div class="meta"><div class="box cbox">${isPrem()?`<span class="bico">${ico('building',c.brand)}</span>`:''}<div class="cbody"><div class="k">${isDN?R.who:isQ?'Prepared for':'Bill to'}</div><div class="cn">${h(cl.name||'—')}</div>
+  <div class="meta"><div class="box cbox">${isPrem()?`<span class="bico">${ico('building',c.brand)}</span>`:''}<div class="cbody"><div class="k">${isDN?R.who:isQ?'Prepared for':po?'Supplier':'Bill to'}</div><div class="cn">${h(cl.name||'—')}</div>
     <div class="ad" style="white-space:pre-line;color:#5d6168">${h([cl.contact,cl.address,[cl.phone,cl.email].filter(Boolean).join(' · '),cl.taxId?`${c.taxIdLabel}: ${cl.taxId}`:''].filter(Boolean).join('\n'))}</div>
-    ${!isDN&&d.siteName&&showSite(d)?`<div class="k" style="margin-top:8px">Site</div><div style="white-space:pre-line">${h([d.siteName,d.siteAddress].filter(Boolean).join('\n'))}</div>`:''}
+    ${po&&d.deliveryAddress?`<div class="k" style="margin-top:8px">Deliver to</div><div style="white-space:pre-line">${h(d.deliveryAddress)}</div>`:''}
+    ${!isDN&&!po&&d.siteName&&showSite(d)?`<div class="k" style="margin-top:8px">Site</div><div style="white-space:pre-line">${h([d.siteName,d.siteAddress].filter(Boolean).join('\n'))}</div>`:''}
     ${isDN&&(d.deliveryAddress||hasGPS(d.gps))?`<div class="k" style="margin-top:8px">Site / location</div>${d.deliveryAddress?`<div style="white-space:pre-line">${h(d.deliveryAddress)}</div>`:''}${hasGPS(d.gps)?`<div class="gps"><b>GPS</b> ${fmtGPS(d.gps)}</div>`:''}`:''}</div></div>
     ${detHtml(det)}</div>
   ${d.subject?`<div class="subj">${h(d.subject)}</div>`:''}
@@ -761,6 +776,7 @@ function newMenu(){
   if(can('invoice'))opts.push(['proforma','Advance proforma invoice','Ask the client for an advance before the work']);
   if(can('delivery'))opts.push(['service','Service report','Technician visit, work done and customer sign-off']);
   if(can('delivery'))opts.push(['delivery','Delivery note','Items, serial numbers and signature']);
+  if(can('purchase'))opts.push(['purchase','Purchase order','Order goods or services from a supplier']);
   if(can('payments'))opts.push(['payment','Payment received','Record money from a client']);
   if(!opts.length){toast('You don\'t have permission to create documents.',true);return}
   const o=modal('Create new',`<div class="list card">${opts.map(([k,t,s])=>`<button class="li" data-k="${k}"><span class="ico ${k==='payment'?'p':k==='service'?'s':k==='proforma'?'pf':TYPE[k].c}">${k==='payment'?'PAY':k==='service'?REPORT.service.a:k==='proforma'?PF.a:TYPE[k].a}</span><span style="min-width:0"><div class="t">${t}</div><div class="s">${s}</div></span><span></span></button>`).join('')}</div>`);
@@ -852,7 +868,8 @@ const DOC_TABS={
   invoice:{p:'Invoices',one:'invoice',f:isInv,ok:()=>can('invoice')||can('viewAll')},
   proforma:{p:'Proforma invoices',one:'proforma invoice',f:isPF,ok:()=>can('invoice')||can('viewAll')},
   service:{p:'Service reports',one:'service report',f:d=>d.type==='delivery'&&(d.reportType||'delivery')!=='delivery',ok:()=>seesAllDN()||can('viewAll')},
-  delivery:{p:'Delivery notes',one:'delivery note',f:d=>d.type==='delivery'&&(d.reportType||'delivery')==='delivery',ok:()=>seesAllDN()||can('viewAll')}};
+  delivery:{p:'Delivery notes',one:'delivery note',f:d=>d.type==='delivery'&&(d.reportType||'delivery')==='delivery',ok:()=>seesAllDN()||can('viewAll')},
+  purchase:{p:'Purchase orders',one:'purchase order',f:isPO,ok:()=>can('purchase')}};
 const newDoc=t=>t==='service'?go('edit',{type:'delivery',rt:'service'}):t==='proforma'?go('edit',{type:'invoice',rt:'proforma'}):go('edit',{type:t});
 const canNew=t=>t==='service'||t==='delivery'?can('delivery'):t==='proforma'?can('invoice'):can(t);
 const DOC_PER=[['all','All time'],['tm','This month'],['lm','Last month'],['3m','Last 3 months'],['ty','This year'],['ly','Last year']];
@@ -932,6 +949,9 @@ VIEWS.view=()=>{
     ${d.type==='quotation'&&can('invoice')?`<button class="btn" data-conv="invoice" data-rt="proforma">Advance proforma invoice</button>`:''}
     ${(d.type==='quotation'||isPF(d))&&can('invoice')?`<button class="btn" data-conv="invoice">Convert to ${isPF(d)?'tax ':''}invoice</button>`:''}
     ${!d.legacy&&(d.type==='quotation'||isInv(d))&&can('delivery')?`<button class="btn" data-conv="delivery">Make delivery note</button>`:''}
+    ${!d.legacy&&(d.type==='quotation'||isInv(d))&&can('purchase')?`<button class="btn" data-conv="purchase">Make purchase order</button>`:''}
+    ${isPO(d)&&can('purchase')?`<select id="pos" aria-label="Purchase order status">${Object.keys(PO_ST).map(x=>`<option ${(d.status||'draft')===x?'selected':''} value="${x}">Mark as ${x}</option>`).join('')}</select>`:''}
+    ${isPO(d)&&isAdmin()&&d.status!=='cancelled'?(S.pend.some(p=>p.poId===d.id)?`<div class="muted" style="font-size:.84rem">✓ In pending payments (to pay)</div>`:`<button class="btn" id="po-pend">${I.cash}Add to pending payments</button>`):''}
     ${!d.legacy&&can(d.type)?`<button class="btn" id="dup">Duplicate</button>`:''}
     ${d.client&&d.clientId&&can('reports')?`<button class="btn" id="soa">Client statement (SOA)</button>`:''}
     ${can('delete')||isAdmin()?`<button class="btn danger" id="del">Delete</button>`:''}
@@ -958,6 +978,13 @@ VIEWS_AFTER.view=()=>{
   $('#pfpay')&&($('#pfpay').onclick=()=>paymentForm({clientId:d.clientId,pfId:d.id,amount:r2(Math.max(advanceOf(d).amt-pfRecd(d),0))||'',note:'Advance against proforma '+d.number}));
   $('#pfs')&&($('#pfs').onchange=e=>save('docs',d.id,{...d,status:e.target.value,updatedAt:new Date().toISOString()},'Status updated'));
   $('#qs')&&($('#qs').onchange=e=>save('docs',d.id,{...d,status:e.target.value,updatedAt:new Date().toISOString()},'Status updated'));
+  $('#pos')&&($('#pos').onchange=e=>save('docs',d.id,{...d,status:e.target.value,updatedAt:new Date().toISOString()},'Status updated'));
+  // A purchase order the supplier will be paid for goes into the shared pending payments list (to pay).
+  $('#po-pend')&&($('#po-pend').onclick=async()=>{const sup=(d.client&&d.client.name)||'';const t=totals(d).total;
+    if(!await confirmBox('Add to pending payments?',`${sup||'Supplier'} · ${cur(t)} for ${d.number} will be listed under "To pay" in Accounts (and in the attendance app).`,'Add'))return;
+    try{await setDoc(doc(collection(fdb,COL.pending)),{type:'pay',party:sup,category:'Supplier payment',amount:t,dueDate:d.dueDate||'',note:'PO '+d.number+(d.subject?' · '+d.subject:''),method:'Bank transfer',
+        status:'open',paid:0,history:[],poId:d.id,createdBy:S.me.name||'',createdAt:serverTimestamp()});
+      logAct('Created','Pending payment',d.number,[sup,cur(t)].filter(Boolean).join(' · '));toast('Added to pending payments');render()}catch(err){toast('Could not add: '+(err.code||err.message),true)}});
   $$('[data-conv]').forEach(b=>b.onclick=()=>go('edit',{type:b.dataset.conv,...(b.dataset.rt?{rt:b.dataset.rt}:{}),from:d.id}));
   $('#dup')&&($('#dup').onclick=()=>go('edit',{type:d.type,...(isPF(d)?{rt:'proforma'}:{}),copy:d.id}));
   $('#soa')&&($('#soa').onclick=()=>go('client',{id:d.clientId}));
@@ -983,6 +1010,10 @@ function coverLetter(d){
     body=[`Please find attached our ${+t.rate?'tax ':''}invoice ${d.number} dated ${fdate(d.date)}${what}${ref}.`,
       `The amount due is ${m(due>0?due:t.total)}${vat}${d.dueDate?`, payable by ${fdate(d.dueDate)}`:''}. ${showBank(d)?'The bank details are shown on the invoice. ':''}Please quote the invoice number with your payment.`,
       `If you have any questions about this invoice, please let us know.`]}
+  else if(isPO(d)){const to=String(d.deliveryAddress||'').split('\n').filter(Boolean).slice(0,2).join(', ');subj=`Purchase order ${d.number}${d.subject?' – '+d.subject:''}`;
+    body=[`Please find attached our purchase order ${d.number} dated ${fdate(d.date)}${what}.`,
+      `Kindly supply the items as listed${d.dueDate?` by ${fdate(d.dueDate)}`:''}${to?`, delivered to ${to}`:''}. The order value is ${m(t.total)}${vat}${d.payTerms?`, with payment terms: ${d.payTerms}`:''}.`,
+      `Please confirm receipt of this order and the expected delivery date, and quote the PO number on your delivery note and invoice.`]}
   else{const R=rep(d),svc=(d.reportType||'delivery')!=='delivery';const at=site||d.deliveryAddress&&String(d.deliveryAddress).split('\n')[0]||'';
     subj=`${R.t} ${d.number}${at?' – '+at:d.subject?' – '+d.subject:''}`;
     body=svc?[`Please find attached our ${R.t.toLowerCase()} ${d.number} for the visit on ${fdate(d.date)}${at?' at '+at:''}.`,
@@ -1004,7 +1035,7 @@ function sendDoc(d){
     `<button class="btn ghost" id="sd-copy">Copy letter</button><span class="grow"></span>${phone?`<button class="btn" id="sd-mail">Email (letter only)</button><button class="btn primary" id="sd-share">${I.send}Share PDF</button>`:`<button class="btn" id="sd-share">${I.send}Share…</button><button class="btn primary" id="sd-mail">${I.send}Email</button>`}`,true);
   const get=mode=>({to:$('#sd-to',o).value.trim(),subject:$('#sd-subj',o).value.trim(),text:$('#sd-body',o).value,mode});
   const mark=async sh=>{try{const x={...d,sentAt:new Date().toISOString(),sentTo:sh.to||'',sentBy:S.me.name||'',updatedAt:new Date().toISOString()};
-      if((d.type==='quotation'||isPF(d))&&(d.status||'draft')==='draft')x.status='sent';delete x.id;
+      if((d.type==='quotation'||isPF(d)||isPO(d))&&(d.status||'draft')==='draft')x.status='sent';delete x.id;
       if(can(d.type)&&(can('viewAll')||d.createdBy===S.me.id))await Store.put('docs',d.id,x)}catch(e){console.warn('sent mark',e)}};
   const go_=async mode=>{const sh=get(mode);if(mode==='mail'&&sh.to&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sh.to.split(/[,;]/)[0].trim())){toast('Check the email address.',true);return}
     closeModal();logAct(mode==='mail'?'Emailed':'Shared',docTitle(d),d.number,actLabel('docs',d.id,d)[2],['To: '+(sh.to||'—'),'Subject: '+sh.subject]);await downloadPdf(renderSheet(d)+renderAnnex(d),docFile(d),pdfRefs(d),sh);mark(sh)};
@@ -1016,7 +1047,9 @@ function sendDoc(d){
 /* ----- editor ----- */
 let ED=null;
 function newDraft(type,rt){
-  const date=today();const pf=type==='invoice'&&rt==='proforma';rt=type==='delivery'&&REPORT[rt]?rt:'';
+  const date=today();
+  if(type==='purchase')return {...newDraft('quotation'),type:'purchase',number:nextNumber('purchase',date),validUntil:'',dueDate:addDays(date,7),client:{name:''},clientId:'',
+    terms:S.cfg.terms.purchase||DEFAULT_CFG.terms.purchase,status:'draft',deliveryAddress:[S.cfg.name,S.cfg.address].filter(Boolean).join('\n'),payTerms:'',salesperson:S.me.name||'',showBank:false,showSite:false};const pf=type==='invoice'&&rt==='proforma';rt=type==='delivery'&&REPORT[rt]?rt:'';
   if(pf)return {...newDraft('invoice'),kind:'proforma',number:nextNumber('invoice',date,'proforma'),dueDate:addDays(date,7),advMode:'percent',advPct:50,advAmount:0,balanceOn:'completion',
     terms:S.cfg.terms.proforma||DEFAULT_CFG.terms.proforma,status:'draft'};
   return {id:uid(),type,...(rt?{reportType:rt}:{}),number:nextNumber(type,date,rt||undefined),_auto:true,date,dueDate:type==='invoice'?addDays(date,S.cfg.dueDays):'',validUntil:type==='quotation'?addDays(date,S.cfg.validDays):'',
@@ -1026,9 +1059,11 @@ function newDraft(type,rt){
     contactMobile:type==='delivery'?'':((S.me.profile||{}).mobile||''),contactEmail:type==='delivery'?(S.cfg.dnEmail||DEFAULT_CFG.dnEmail):((S.me.profile||{}).email||''),createdAt:new Date().toISOString(),_new:true};
 }
 // Header fields of the editor. Quotations / invoices: as before.
-function qiHead(d,isQ,isDN){return `
-    <label class="field"><span>${isQ?'Client reference':'LPO / reference'}</span><input id="e-ref" value="${h(d.ref)}"></label>
-    <label class="field"><span>Salesperson</span><input id="e-salesperson" value="${h(d.salesperson)}"></label>
+function qiHead(d,isQ,isDN){const po=isPO(d);return `
+    <label class="field"><span>${po?'Our reference (job / quotation no.)':isQ?'Client reference':'LPO / reference'}</span><input id="e-ref" value="${h(d.ref)}"></label>
+    <label class="field"><span>${po?'Requested by':'Salesperson'}</span><input id="e-salesperson" value="${h(d.salesperson)}"></label>
+    ${po?`<label class="field" style="grid-column:span 2"><span>Deliver to</span><textarea id="e-deliveryAddress" rows="2">${h(d.deliveryAddress||'')}</textarea></label>
+    <label class="field" style="grid-column:span 2"><span>Payment terms</span><input id="e-payTerms" value="${h(d.payTerms||'')}" placeholder="e.g. 30 days credit / cash on delivery / 50% advance"></label>`:''}
     <label class="field"><span>${isDN&&(d.reportType||'delivery')==='delivery'?'Delivery person':'Contact person'}</span><input id="e-contactName" value="${h(d.contactName||'')}"></label>
     <label class="field"><span>Contact mobile</span><input id="e-contactMobile" inputmode="tel" value="${h(d.contactMobile||'')}"></label>
     <label class="field"><span>Contact email</span><input id="e-contactEmail" type="email" value="${h(d.contactEmail||'')}"></label>
@@ -1066,11 +1101,19 @@ VIEWS.edit=()=>{
       if(src){Object.assign(ED,{clientId:src.clientId,client:src.client,ref:src.ref,subject:src.subject,salesperson:src.salesperson,items:clone(src.items||[]).map(i=>({...i,serials:p.type==='quotation'?[]:(i.serials||[])})),discount:src.discount,taxRate:src.taxRate,notes:src.notes});
         if(p.from)ED.sourceId=src.id;
         if(isPF(ED)&&src.type==='quotation'){const m=String(src.terms||'').match(/(\d{1,3})\s*%\s*(?:advance|down)/i);if(m&&+m[1]>0&&+m[1]<=100)ED.advPct=+m[1];if(src.siteId){ED.siteId=src.siteId;ED.siteName=src.siteName;ED.siteAddress=src.siteAddress}}
-        if(isInv(ED)&&isPF(src)){ED._fromPF=src.id;if(src.siteId){ED.siteId=src.siteId;ED.siteName=src.siteName;ED.siteAddress=src.siteAddress}} if(p.copy){ED.terms=src.terms;ED.attachments=clone(src.attachments||[])}}}
+        if(isInv(ED)&&isPF(src)){ED._fromPF=src.id;if(src.siteId){ED.siteId=src.siteId;ED.siteName=src.siteName;ED.siteAddress=src.siteAddress}} if(p.copy){ED.terms=src.terms;ED.attachments=clone(src.attachments||[])}
+        // purchase order made from a quotation / invoice: same items at cost (price list) or blank rates, no client, our ref = that document
+        if(isPO(ED)&&!isPO(src)){ED.client={name:''};ED.clientId='';ED.ref=src.number;ED.salesperson=S.me.name||'';ED.notes='';ED.discount=0;ED.taxRate=S.cfg.taxRate;
+          ED.items=ED.items.map(i=>{const pl=i.plId&&canPricing()&&S.pricing.find(x=>x.id===i.plId);return {...i,serials:[],photo:'',price:pl&&pl.cost!==''&&pl.cost!=null?+pl.cost:0}});
+          const vs=[...new Set(ED.items.map(i=>{const pl=i.plId&&canPricing()&&S.pricing.find(x=>x.id===i.plId);return pl?pl.vendor||'':''}))];if(vs.length===1&&vs[0])ED.client=clone(knownSuppliers().find(s=>s.name===vs[0])||{name:vs[0]})}
+        if(isPO(ED)&&isPO(src)&&p.copy){ED.client=clone(src.client||{name:''});ED.deliveryAddress=src.deliveryAddress||ED.deliveryAddress;ED.payTerms=src.payTerms||''}}
+      // purchase order from the price list: cost prices and, when they share one, that vendor as the supplier
+      if(isPO(ED)&&Array.isArray(p.pl)&&p.pl.length&&canPricing()){const sel=p.pl.map(id=>S.pricing.find(x=>x.id===id)).filter(Boolean);
+        ED.items=sel.map(x=>({...plToItem(x),price:+x.cost||0}));const vs=[...new Set(sel.map(x=>x.vendor||''))];if(vs.length===1&&vs[0])ED.client=clone(knownSuppliers().find(s=>s.name===vs[0])||{name:vs[0]})}}
     ED._key=JSON.stringify(p);
   }
-  const d=ED,isQ=d.type==='quotation',isDN=d.type==='delivery';
-  const cls='item'+(isDN?' dn':'');const hasSN=!isQ;ED.attachments=ED.attachments||[];
+  const d=ED,isQ=d.type==='quotation',isDN=d.type==='delivery',po=isPO(d);
+  const cls='item'+(isDN?' dn':'');const hasSN=!isQ&&!po;ED.attachments=ED.attachments||[];
   const SZ={S:'Small',M:'Med',L:'Large'};
   const t=totals(d);
   return `<div class="head"><div class="row"><button class="btn ghost sm" id="cx">${I.back}Cancel</button><div><h1>${d._new?'New':'Edit'} ${docTitle(d).replace('Tax ','').toLowerCase()}</h1><div class="sub num">${h(d.number)}</div></div></div><div class="row"><button class="btn primary" id="sv">Save</button></div></div>
@@ -1082,13 +1125,19 @@ VIEWS.edit=()=>{
   </div>`:''}
   <div class="card pad grid">
    <div class="grid g4 ed-top">
-    <label class="field" style="grid-column:span 2"><span>Client</span><div class="row" style="flex-wrap:nowrap"><select id="e-client"><option value="">Choose a client…</option>${S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===d.clientId?'selected':''}>${h(c.name)}</option>`).join('')}</select>${can('clients')?`<button class="btn" id="e-nc" title="Add client">${I.plus}</button>`:''}</div></label>
+    ${po?(()=>{const s=d.client||{};return `<label class="field" style="grid-column:span 2"><span>Supplier</span><input id="po-name" list="po-sups" value="${h(s.name||'')}" placeholder="Supplier name" autocomplete="off"><datalist id="po-sups">${knownSuppliers().map(x=>`<option value="${h(x.name)}">`).join('')}</datalist></label>
+     <label class="field" style="grid-column:span 2"><span>Supplier contact person</span><input id="po-contact" value="${h(s.contact||'')}"></label>
+     <label class="field" style="grid-column:span 2"><span>Supplier address</span><input id="po-address" value="${h(s.address||'')}"></label>
+     <label class="field"><span>Supplier phone</span><input id="po-phone" inputmode="tel" value="${h(s.phone||'')}"></label>
+     <label class="field"><span>Supplier email</span><input id="po-email" type="email" value="${h(s.email||'')}"></label>
+     <label class="field" style="grid-column:span 2"><span>Supplier ${h(S.cfg.taxIdLabel||'TRN')}</span><input id="po-trn" inputmode="numeric" maxlength="20" value="${h(s.taxId||'')}"></label>`})():''}
+    ${po?'':`<label class="field" style="grid-column:span 2"><span>Client</span><div class="row" style="flex-wrap:nowrap"><select id="e-client"><option value="">Choose a client…</option>${S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===d.clientId?'selected':''}>${h(c.name)}</option>`).join('')}</select>${can('clients')?`<button class="btn" id="e-nc" title="Add client">${I.plus}</button>`:''}</div></label>`}
     ${(()=>{const c=S.clients.find(x=>x.id===d.clientId);const ss=sitesOf(c);return c&&(ss.length||can('clients'))?`<label class="field" style="grid-column:span 2"><span>Site</span><div class="row" style="flex-wrap:nowrap"><select id="e-site"><option value="">${ss.length?'Choose a site…':'No sites yet'}</option>${ss.map(si=>`<option value="${h(si.id)}" ${si.id===d.siteId?'selected':''}>${h(si.name)}${si.address?' — '+h(si.address.split('\n')[0]):''}</option>`).join('')}</select>${can('clients')?`<button class="btn" id="e-ns" type="button" title="Add a site to this client">${I.plus}</button>`:''}</div></label>`:''})()}
     ${!isDN&&d.clientId?(()=>{const c=S.clients.find(x=>x.id===d.clientId)||{};const v=d.clientTrn!=null?d.clientTrn:(c.taxId||(d.client&&d.client.taxId)||'');const miss=isInv(d)&&!String(v).trim();
       return `<label class="field trnf ${miss?'miss':''}" style="grid-column:span 2"><span>Customer ${h(S.cfg.taxIdLabel||'TRN')}${isInv(d)?' <b class="req">required on tax invoices</b>':''}</span><input id="e-trn" inputmode="numeric" maxlength="20" value="${h(v)}" placeholder="15-digit TRN, e.g. 100XXXXXXXXXXX3">${miss?`<small class="trnwarn">⚠ This client has no TRN saved. Ask the customer and enter it here — it is saved to the client for next time.</small>`:''}</label>`})():''}
     <label class="field"><span>Number</span><input id="e-number" value="${h(d.number)}"></label>
     <label class="field"><span>Date</span><input type="date" id="e-date" value="${h(d.date)}"></label>
-    ${d.type==='invoice'?`<label class="field"><span>${isPF(d)?'Advance due by':'Due date'}</span><input type="date" id="e-dueDate" value="${h(d.dueDate)}"></label>`:''}
+    ${d.type==='invoice'||po?`<label class="field"><span>${po?'Required by':isPF(d)?'Advance due by':'Due date'}</span><input type="date" id="e-dueDate" value="${h(d.dueDate)}"></label>`:''}
     ${isQ?`<label class="field"><span>Valid until</span><input type="date" id="e-validUntil" value="${h(d.validUntil)}"></label>`:''}
     ${isDN?dnHead(d):qiHead(d,isQ,isDN)}
    </div>
@@ -1128,7 +1177,8 @@ VIEWS.edit=()=>{
 };
 function readEditor(){
   const d=ED;
-  ['number','date','dueDate','validUntil','ref','salesperson','subject','deliveryAddress','notes','terms','discount','taxRate','reportType','contactName','contactMobile','contactEmail','technician','timeIn','timeOut','complaint','workDone'].forEach(k=>{const el=$('#e-'+k);if(el)d[k]=el.type==='number'?(+el.value||0):el.value});
+  if($('#po-name'))d.client={...(d.client||{}),name:$('#po-name').value.trim(),contact:$('#po-contact').value.trim(),address:$('#po-address').value.trim(),phone:$('#po-phone').value.trim(),email:$('#po-email').value.trim(),taxId:$('#po-trn').value.trim()};
+  ['number','date','dueDate','validUntil','ref','salesperson','subject','deliveryAddress','payTerms','notes','terms','discount','taxRate','reportType','contactName','contactMobile','contactEmail','technician','timeIn','timeOut','complaint','workDone'].forEach(k=>{const el=$('#e-'+k);if(el)d[k]=el.type==='number'?(+el.value||0):el.value});
   $$('.items [data-i]').forEach(row=>{const it=d.items[+row.dataset.i];$$('[data-f]',row).forEach(el=>{it[el.dataset.f]=el.type==='number'?(el.value===''?'':+el.value):el.value})});
   readAtts(d.attachments||[],'att');
   if($('#e-trn'))d.clientTrn=$('#e-trn').value.trim();
@@ -1153,8 +1203,8 @@ function itemFull(n){
   const amt=()=>{const a=$('#if-amt',o);if(a)a.textContent=money((+$('#if-qty',o).value||0)*(+$('#if-price',o).value||0))};
   $$('#if-qty,#if-price',o).forEach(x=>x.addEventListener('input',amt));
   $('#if-name',o).addEventListener('change',()=>{const p=S.products.find(x=>x.name===$('#if-name',o).value);if(!p)return;
-    if(!$('#if-desc',o).value.trim())$('#if-desc',o).value=p.desc||'';if(!isDN&&p.price)$('#if-price',o).value=p.price;if(p.unit)$('#if-unit',o).value=p.unit;it.pid=p.id;if(!it.photo&&p.photo)it.photo=p.photo;amt()});
-  $('#if-find',o).onclick=()=>productPicker(p=>{if(!p)return;$('#if-name',o).value=p.name;$('#if-desc',o).value=p.desc||$('#if-desc',o).value;if(!isDN&&+p.price)$('#if-price',o).value=p.price;if(p.unit)$('#if-unit',o).value=p.unit;it.pid=p.id;if(!it.photo&&p.photo)it.photo=p.photo;amt()},$('#if-name',o).value);
+    if(!$('#if-desc',o).value.trim())$('#if-desc',o).value=p.desc||'';if(!isDN&&!isPO(ED)&&p.price)$('#if-price',o).value=p.price;if(p.unit)$('#if-unit',o).value=p.unit;it.pid=p.id;if(!it.photo&&p.photo)it.photo=p.photo;amt()});
+  $('#if-find',o).onclick=()=>productPicker(p=>{if(!p)return;$('#if-name',o).value=p.name;$('#if-desc',o).value=p.desc||$('#if-desc',o).value;if(!isDN&&!isPO(ED)&&+p.price)$('#if-price',o).value=p.price;if(p.unit)$('#if-unit',o).value=p.unit;it.pid=p.id;if(!it.photo&&p.photo)it.photo=p.photo;amt()},$('#if-name',o).value);
   const keep=()=>{it.name=$('#if-name',o).value;it.desc=$('#if-desc',o).value;const q=$('#if-qty',o).value;it.qty=q===''?'':+q;it.unit=$('#if-unit',o).value;
     if(isDN)it.status=$('#if-status',o).value;else{const pr=$('#if-price',o).value;it.price=pr===''?'':+pr}};
   $('#if-ok',o).onclick=()=>{keep();closeModal();render()};
@@ -1272,11 +1322,14 @@ VIEWS_AFTER.edit=()=>{
   }
   const pickSite=si=>{readEditor();ED.siteId=si?si.id:'';ED.siteName=si?si.name:'';ED.siteAddress=si?si.address||'':'';
     if(ED.type==='delivery'&&si)ED.deliveryAddress=siteText(si);render()};
-  searchSelect($('#e-client'),'Choose client');searchSelect($('#e-site'),'Choose site');
+  if($('#e-client'))searchSelect($('#e-client'),'Choose client');if($('#e-site'))searchSelect($('#e-site'),'Choose site');
+  // purchase order: picking a known supplier fills its saved details (only the empty boxes)
+  $('#po-name')&&($('#po-name').onchange=()=>{readEditor();const nm=ED.client.name.toLowerCase();const s=knownSuppliers().find(x=>x.name.toLowerCase()===nm);if(!s)return;
+    ['contact','address','phone','email','taxId'].forEach(k=>{if(!ED.client[k]&&s[k])ED.client[k]=s[k]});ED.client.name=s.name;render()});
   $('#e-site')&&($('#e-site').onchange=e=>pickSite(sitesOf(S.clients.find(x=>x.id===ED.clientId)).find(x=>x.id===e.target.value)));
   $('#e-ns')&&($('#e-ns').onclick=()=>{const c=S.clients.find(x=>x.id===ED.clientId);if(!c)return;
     siteForm(null,async si=>{const x={...c,places:sitesOf(c).concat([si]),updatedAt:new Date().toISOString()};delete x.id;if(await save('clients',c.id,x,'Site added to '+c.name)){c.places=x.places;pickSite(si)}})});
-  $('#e-client').onchange=e=>{readEditor();if(ED.clientId!==e.target.value){ED.siteId='';ED.siteName='';ED.siteAddress='';ED.clientTrn=null}ED.clientId=e.target.value;const c=S.clients.find(x=>x.id===ED.clientId);ED.client=c?clientSnap(c):null;if(c&&ED.type==='invoice'&&c.creditDays)ED.dueDate=addDays(ED.date,+c.creditDays);if(c&&ED.type==='delivery'&&!ED.deliveryAddress)ED.deliveryAddress=c.address||'';render()};
+  $('#e-client')&&($('#e-client').onchange=e=>{readEditor();if(ED.clientId!==e.target.value){ED.siteId='';ED.siteName='';ED.siteAddress='';ED.clientTrn=null}ED.clientId=e.target.value;const c=S.clients.find(x=>x.id===ED.clientId);ED.client=c?clientSnap(c):null;if(c&&ED.type==='invoice'&&c.creditDays)ED.dueDate=addDays(ED.date,+c.creditDays);if(c&&ED.type==='delivery'&&!ED.deliveryAddress)ED.deliveryAddress=c.address||'';render()});
   $('#e-nc')&&($('#e-nc').onclick=()=>{readEditor();clientForm(null,c=>{ED.clientId=c.id;ED.client=clientSnap(c);render()})});
   $('#add-item').onclick=()=>{readEditor();ED.items.push({name:'',desc:'',qty:1,unit:'pcs',price:0,photo:''});render();const rows=$$('.items [data-i]');$('[data-f="name"]',rows[rows.length-1]).focus()};
   $$('[data-rm]').forEach(b=>b.onclick=async()=>{readEditor();const nm=(ED.items[+b.dataset.rm]||{}).name;if(!await askRemove(nm?'“'+nm+'”':'this item'))return;ED.items.splice(+b.dataset.rm,1);if(!ED.items.length)ED.items.push({name:'',qty:1,unit:'pcs',price:0});render()});
@@ -1284,11 +1337,12 @@ VIEWS_AFTER.edit=()=>{
   $$('[data-full]').forEach(b=>b.onclick=()=>itemFull(+b.dataset.full));
   $$('[data-now]').forEach(b=>b.onclick=()=>{const el=$('#'+b.dataset.now);const n=new Date();el.value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');el.dispatchEvent(new Event('change',{bubbles:true}))});
   $('.moredet')&&$('.moredet').addEventListener('toggle',e=>{if(ED)ED._more=e.target.open});
-  $$('[data-findp]').forEach(b=>b.onclick=()=>{readEditor();const n=+b.dataset.findp;productPicker(p=>{if(!p)return;readEditor();fillItem(ED.items[n],p);render()},ED.items[n].name||'')});
+  const poP=p=>isPO(ED)?{...p,price:0}:p;
+  $$('[data-findp]').forEach(b=>b.onclick=()=>{readEditor();const n=+b.dataset.findp;productPicker(p=>{if(!p)return;readEditor();fillItem(ED.items[n],poP(p));render()},ED.items[n].name||'')});
   // tapping an empty item name opens the product list (close it to type the item by hand)
-  $$('.items [data-i]').forEach(row=>{const inp=$('[data-f="name"]',row);if(!inp)return;inp.addEventListener('click',()=>{if(inp.value.trim()||row._pp)return;row._pp=1;readEditor();const n=+row.dataset.i;productPicker(p=>{if(!p){setTimeout(()=>inp.focus(),30);return}readEditor();fillItem(ED.items[n],p);render()},'')})});
-  const ap=$('#add-prod');if(ap)ap.onclick=()=>productPicker(p=>{if(p)addProduct(p)});
-  const apl=$('#add-pl');if(apl)apl.onclick=()=>plPicker(x=>{if(!x)return;readEditor();const it=plToItem(x);const blank=ED.items.findIndex(i=>!i.name);if(blank>=0)ED.items[blank]=it;else ED.items.push(it);render()});
+  $$('.items [data-i]').forEach(row=>{const inp=$('[data-f="name"]',row);if(!inp)return;inp.addEventListener('click',()=>{if(inp.value.trim()||row._pp)return;row._pp=1;readEditor();const n=+row.dataset.i;productPicker(p=>{if(!p){setTimeout(()=>inp.focus(),30);return}readEditor();fillItem(ED.items[n],poP(p));render()},'')})});
+  const ap=$('#add-prod');if(ap)ap.onclick=()=>productPicker(p=>{if(p)addProduct(isPO(ED)?{...p,price:0}:p)});
+  const apl=$('#add-pl');if(apl)apl.onclick=()=>plPicker(x=>{if(!x)return;readEditor();const it=plToItem(x);if(isPO(ED))it.price=canPricing()&&x.cost!=null&&x.cost!==''?+x.cost:0;const blank=ED.items.findIndex(i=>!i.name);if(blank>=0)ED.items[blank]=it;else ED.items.push(it);render()});
   // description boxes grow with the text, so long descriptions are easy to read and edit
   $$('.items textarea.grow-ta').forEach(ta=>{const fit=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,420)+'px'};ta.addEventListener('input',fit);fit()});
   $$('[data-unphoto]').forEach(b=>b.onclick=()=>{readEditor();ED.items[+b.dataset.unphoto].photo='';render()});
@@ -1300,10 +1354,11 @@ VIEWS_AFTER.edit=()=>{
   $$('.items input,.items textarea,#e-discount,#e-taxRate,#e-advVal').forEach(el=>el.addEventListener('input',updTotals));
   $('#e-advMode')&&($('#e-advMode').onchange=()=>{readEditor();if(ED.advMode==='amount'&&!ED.advAmount)ED.advAmount=advanceOf({...ED,advMode:'percent'}).amt;render()});
   $$('[data-advp]').forEach(b=>b.onclick=()=>{readEditor();ED.advMode='percent';ED.advPct=+b.dataset.advp;render()});
-  $$('.items [data-f="name"]').forEach(el=>el.addEventListener('change',()=>{const p=S.products.find(x=>x.name===el.value);if(!p)return;readEditor();const it=ED.items[+el.closest('[data-i]').dataset.i];Object.assign(it,{desc:it.desc||p.desc||'',price:+p.price||it.price,unit:p.unit||it.unit,photo:it.photo||p.photo||'',pid:p.id});render()}));
-  $('#scan-add').onclick=()=>openScanner(code=>{const p=S.products.find(x=>x.barcode===code||x.sku===code);if(p){addProduct(p);toast('Added '+p.name)}else{readEditor();ED.items.push({name:code,desc:'',qty:1,unit:'pcs',price:0});render();toast('Code '+code+' is not in your product list. Added as a new line.')}},{title:'Scan product'});
+  $$('.items [data-f="name"]').forEach(el=>el.addEventListener('change',()=>{const p=S.products.find(x=>x.name===el.value);if(!p)return;readEditor();const it=ED.items[+el.closest('[data-i]').dataset.i];Object.assign(it,{desc:it.desc||p.desc||'',price:isPO(ED)?it.price:(+p.price||it.price),unit:p.unit||it.unit,photo:it.photo||p.photo||'',pid:p.id});render()}));
+  $('#scan-add').onclick=()=>openScanner(code=>{const p=S.products.find(x=>x.barcode===code||x.sku===code);if(p){addProduct(poP(p));toast('Added '+p.name)}else{readEditor();ED.items.push({name:code,desc:'',qty:1,unit:'pcs',price:0});render();toast('Code '+code+' is not in your product list. Added as a new line.')}},{title:'Scan product'});
   const doSave=async()=>{readEditor();const d=clone(ED);
-    if(!d.clientId){toast('Choose a client first.',true);return}
+    if(isPO(d)){if(!(d.client&&String(d.client.name||'').trim())){toast('Enter the supplier first.',true);const n=$('#po-name');if(n)n.focus();return}}
+    else if(!d.clientId){toast('Choose a client first.',true);return}
     const trn=String(d.clientTrn||'').replace(/\s+/g,'');
     if(isInv(d)&&!trn&&!await confirmBox('Customer TRN is missing','A tax invoice should show the customer\'s TRN. Save without it? You can add it later by editing the invoice.','Save without TRN')){const t=$('#e-trn');if(t){t.focus();t.scrollIntoView({block:'center'})}return}
     if(trn&&!/^\d{15}$/.test(trn)&&!await confirmBox('Check the TRN','UAE TRNs have 15 digits; this one has '+trn.replace(/\D/g,'').length+'. Save anyway?','Save anyway'))return;
@@ -1319,7 +1374,7 @@ VIEWS_AFTER.edit=()=>{
       delete d.clientTrn;
       const wasNew=!!d._new;
       delete d._new;delete d._key;delete d._auto;const fromPF=d._fromPF;['_gpsBusy','_gpsErr','_near','_gpsTried','_picked','_more','_att','_attDone','_ai','_tk','_tkDone','_tkBusy','_fromPF'].forEach(k=>delete d[k]);d.updatedAt=new Date().toISOString();if(!ED||!ED._new)d.updatedBy=S.me.name||'';
-      if(await save('docs',d.id,d,'Saved '+d.number)){ED=null;clearDraft();if(wasNew&&fromPF)await linkAdvance(fromPF,d);rememberPlace(d);if(wasNew)linkTicket(d);await syncProducts(d);go('view',{id:d.id})}
+      if(await save('docs',d.id,d,'Saved '+d.number)){ED=null;clearDraft();if(wasNew&&fromPF)await linkAdvance(fromPF,d);rememberPlace(d);if(wasNew)linkTicket(d);if(!isPO(d))await syncProducts(d);go('view',{id:d.id})}
     }finally{b1.disabled=b2.disabled=false}};
   $('#sv').onclick=doSave;$('#sv2').onclick=doSave;
 };
@@ -1823,7 +1878,7 @@ VIEWS.pricelist=()=>{
   <div class="row"><input class="search" id="plq" placeholder="Search model, brand, description${full?', vendor, reference':''}…" value="${h(S.params.q||'')}">
    ${cats.length>1?`<select id="plcat" style="width:auto"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${h(c)}</option>`).join('')}</select>`:''}
    ${nOld?`<label class="check" style="white-space:nowrap"><input type="checkbox" id="plold" ${old?'checked':''}>Older than 3 months (${nOld})</label>`:''}</div>
-  ${sel.size?`<div class="notice row plsel" style="align-items:center"><span class="grow"><b>${sel.size}</b> selected</span>${can('quotation')?`<button class="btn sm primary" data-plq="quotation">New quotation</button>`:''}${can('invoice')?`<button class="btn sm" data-plq="invoice">New invoice</button>`:''}<button class="btn sm ghost" id="pl-clr">Clear</button></div>`:''}
+  ${sel.size?`<div class="notice row plsel" style="align-items:center"><span class="grow"><b>${sel.size}</b> selected</span>${can('quotation')?`<button class="btn sm primary" data-plq="quotation">New quotation</button>`:''}${can('invoice')?`<button class="btn sm" data-plq="invoice">New invoice</button>`:''}${full&&can('purchase')?`<button class="btn sm" data-plq="purchase">Purchase order</button>`:''}<button class="btn sm ghost" id="pl-clr">Clear</button></div>`:''}
   <div class="card pltable-wrap">${list.length?`<table class="pltable ${full?'full':'staff'}">
    <thead><tr><th class="w-cb"></th><th>Model / item</th>${full?'<th class="w-vnd cvn">Vendor</th>':''}<th class="w-dt">Price date</th>${full?`<th class="r w-num">Cost <small class="th-s">excl. / incl. ${h(S.cfg.taxLabel)}</small></th>`:''}<th class="r w-num">Sale price</th><th class="r w-vat cv">${h(S.cfg.taxLabel)} ${h(+S.cfg.taxRate||0)}%</th><th class="r w-num">Incl. ${h(S.cfg.taxLabel)}</th></tr></thead><tbody>
    ${list.map((x,k)=>{const c=plCalc(x);const ag=plAge(x);return `${(k===0||String(list[k-1].category||'Other')!==String(x.category||'Other'))?`<tr class="plcat"><td colspan="${full?8:6}">${h(x.category||'Other')}</td></tr>`:''}<tr data-pl="${h(x.id)}" class="${sel.has(x.id)?'on':''}">
@@ -2388,10 +2443,10 @@ VIEWS.settings=()=>{
    <label class="field"><span>Bank details (printed on quotations, invoices, statements)</span><textarea id="s-bank" placeholder="Bank name&#10;Account name&#10;IBAN&#10;SWIFT">${h(c.bank)}</textarea></label></div>
   <div class="card pad grid"><h2>Money & numbering</h2><div class="grid g3">${f('currency','Currency code')}${f('currencyName','Currency in words')}${f('minorName','Cents in words')}${f('taxLabel','Tax name')}${f('taxRate','Tax rate %',c.taxRate,'number')}${f('dueDays','Invoice due (days)',c.dueDays,'number')}${f('validDays','Quotation valid (days)',c.validDays,'number')}
    </div><div class="label" style="margin-top:4px">Numbering · prefix + date (DDMMYY) + 3-digit random number, never repeated, e.g. ${h(nextNumber('quotation',today()))}</div><div class="grid g3">
-   ${['quotation','invoice','proforma','delivery'].map(t=>`<label class="field"><span>${t==='proforma'?'Proforma':TYPE[t].t.replace('Tax ','')} prefix</span><input id="s-p-${t}" value="${h(numPrefix(t))}"></label>`).join('')}
+   ${['quotation','invoice','proforma','delivery','purchase'].map(t=>`<label class="field"><span>${t==='proforma'?'Proforma':TYPE[t].t.replace('Tax ','')} prefix</span><input id="s-p-${t}" value="${h(numPrefix(t))}"></label>`).join('')}
 </div>
    <label class="check"><input type="checkbox" id="s-dnp" ${c.showPricesOnDN?'checked':''}>Show prices on delivery notes</label></div>
-  <div class="card pad grid"><h2>Default terms</h2>${['quotation','invoice','proforma','delivery'].map(t=>`<label class="field"><span>${t==='proforma'?'Proforma invoice (advance)':TYPE[t].t}</span><textarea id="s-t-${t}" rows="3">${h(c.terms[t])}</textarea></label>`).join('')}</div>
+  <div class="card pad grid"><h2>Default terms</h2>${['quotation','invoice','proforma','delivery','purchase'].map(t=>`<label class="field"><span>${t==='proforma'?'Proforma invoice (advance)':TYPE[t].t}</span><textarea id="s-t-${t}" rows="3">${h(c.terms[t])}</textarea></label>`).join('')}</div>
   <div class="card pad grid"><h2>Look & signature</h2><div class="grid g2"><label class="field"><span>Accent colour</span><input type="color" id="s-brand" value="${h(c.brand)}" style="padding:2px;height:40px"></label><label class="field"><span>Dark colour</span><input type="color" id="s-charcoal" value="${h(c.charcoal)}" style="padding:2px;height:40px"></label>
    <label class="field"><span>Document style</span><select id="s-docStyle"><option value="clean" ${(c.docStyle||'clean')==='clean'?'selected':''}>Clean · black & white, minimal</option><option value="classic" ${c.docStyle==='classic'?'selected':''}>Classic · logo colours</option><option value="premium" ${c.docStyle==='premium'?'selected':''}>Premium · corporate, full colour</option></select></label>
    <label class="field"><span>Document font</span><select id="s-docFont">${[['gothic','Century Gothic style · clean, geometric'],['modern','Montserrat + Source Sans · professional'],['neutral','Inter · neutral, compact'],['plex','Archivo + IBM Plex · technical']].map(([k,l])=>`<option value="${k}" ${(c.docFont||'gothic')===k?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -2421,8 +2476,8 @@ VIEWS_AFTER.settings=()=>{
   $('#s-save').onclick=async()=>{
     ['name','website','phone','email','dnEmail','taxIdLabel','taxId','address','bank','currency','currencyName','minorName','taxLabel','signName','brand','charcoal','photoSize','docStyle','docFont','tagline','gps'].forEach(k=>c[k]=$('#s-'+k).value.trim());
     ['taxRate','dueDays','validDays'].forEach(k=>c[k]=+$('#s-'+k).value||0);
-    c.prefix={};c.seqStart={};['quotation','invoice','proforma','delivery'].forEach(t=>{c.prefix[t]=$('#s-p-'+t).value.trim().toUpperCase()||numPrefix(t);0});
-    c.terms={quotation:$('#s-t-quotation').value,invoice:$('#s-t-invoice').value,proforma:$('#s-t-proforma').value,delivery:$('#s-t-delivery').value};
+    c.prefix={};c.seqStart={};['quotation','invoice','proforma','delivery','purchase'].forEach(t=>{c.prefix[t]=$('#s-p-'+t).value.trim().toUpperCase()||numPrefix(t);0});
+    c.terms={quotation:$('#s-t-quotation').value,invoice:$('#s-t-invoice').value,proforma:$('#s-t-proforma').value,delivery:$('#s-t-delivery').value,purchase:$('#s-t-purchase').value};
     c.showPricesOnDN=$('#s-dnp').checked;if(!sp.isEmpty())c.signature=sp.toData();
     await save('config','company',c,'Settings saved');
   };
@@ -2765,7 +2820,7 @@ function startData(){
   else{Store.sub('docs',r=>{parts.mine=r;merge()},[where('createdBy','==',S.me.id)]);if(seesAllDN())Store.sub('docs',r=>{parts.dl=r;merge()},[where('type','==','delivery')])}
   if(isAdmin())Store.sub('logins',r=>{S.logins=r;if(S.view==='logins'||S.view==='staff')soon()},[where('date','>=',addDays(today(),-120))],true);
   if(isAdmin())Store.sub('activity',r=>{S.activity=r;if(S.view==='logins')soon()},[where('date','>=',addDays(today(),-120))],true);
-  if(isAdmin()){const ra=()=>{if(S.view==='accounts'||S.view==='home')soon()};
+  if(isAdmin()){const ra=()=>{if(S.view==='accounts'||S.view==='home'||S.view==='view')soon()};
     Store.sub('acct',r=>{S.acct=r;ra()});Store.sub('pending',r=>{S.pend=r;ra()},null,true);Store.sub('ledger',r=>{if(r.length)moveOldLedger(r)},null,true);Store.sub('driverPay',r=>{S.drv=r;ra()},null,true);Store.subDoc('acctSettings','opening',o=>{S.acctOpen=o||{};ra()});Store.subDoc('acctSettings','parties',o=>{S.acctParties=o||{}});
     Store.sub('petty',r=>{S.petty=r;if(S.view==='accounts'||S.view==='home')soon()},[where('type','==','credit')],true)}
   if(isAdmin()){Store.sub('users',r=>{S.users=Object.fromEntries(r.map(u=>[u.id,u]));soon()});Store.sub('access',r=>{S.access=Object.fromEntries(r.map(a=>[a.id,a]));if(S.view==='staff')soon()})}

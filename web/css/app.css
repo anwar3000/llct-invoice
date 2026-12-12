@@ -1026,3 +1026,5 @@ body,.main{background:var(--page)}
 .selcb input{width:19px;height:19px;accent-color:var(--c-blue);margin:0;cursor:pointer}
 .selbar{position:sticky;top:8px;z-index:6;padding:8px 14px}
 .selbar .btn[disabled]{opacity:.45}
+/* purchase orders */
+.ico.po{background:color-mix(in srgb,var(--c-slate,#475569) 14%,transparent);color:var(--c-slate,#475569)}

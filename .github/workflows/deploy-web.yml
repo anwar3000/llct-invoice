@@ -26,6 +26,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Stop before publishing if the app's JavaScript has a syntax error or a data file is broken JSON.
+      - name: Check app code
+        run: |
+          node --check web/js/app.js
+          for f in web/data/*.json; do python3 -c "import json,sys;json.load(open(sys.argv[1]))" "$f" || { echo "::error::Broken JSON: $f"; exit 1; }; done
       - name: Write Firebase web config
         env:
           FIREBASE_WEB_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
