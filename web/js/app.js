@@ -920,7 +920,8 @@ VIEWS_AFTER.deliveries=()=>{$$('[data-tab]').forEach(b=>b.onclick=()=>go('delive
 /* ----- document view ----- */
 VIEWS.view=()=>{
   const d=S.docs.find(x=>x.id===S.params.id);if(!d)return `<div class="empty"><b>Document not found</b>It may have been deleted.</div>`;
-  const [s,k]=docStatus(d);const t=totals(d);const canEdit=can(d.type)&&(can('viewAll')||d.createdBy===S.me.id)&&!(d.type==='delivery'&&d.delivery&&d.delivery.signedAt&&!isAdmin());
+  const [s,k]=docStatus(d);const t=totals(d);// Service reports and delivery notes are shared: anyone with that permission can edit them, whoever made them (until signed).
+  const canEdit=can(d.type)&&(can('viewAll')||d.createdBy===S.me.id||d.type==='delivery')&&!(d.type==='delivery'&&d.delivery&&d.delivery.signedAt&&!isAdmin());
   const paid=isInv(d)?paidOn(d.id):0;const kids=S.docs.filter(x=>x.sourceId===d.id);const src=d.sourceId&&S.docs.find(x=>x.id===d.sourceId);
   const pays=S.payments.filter(p=>p.invoiceId===d.id);
   return `<div class="head"><div class="row"><button class="btn ghost sm" id="bk">${I.back}Back</button><div><h1 class="num" style="font-family:var(--f-display)">${h(d.number)}</h1><div class="sub">${h(docTitle(d))} · ${h(d.client&&d.client.name||'')}</div></div></div>
