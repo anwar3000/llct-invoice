@@ -1,0 +1,31 @@
+{
+ "id": "po-anpr-amc-20261212",
+ "note": "Purchase order: ANPR AMC renewal for Upside Living.",
+ "docs": [
+  {
+   "type": "purchase",
+   "client": {
+    "name": "HYVISION TECHNOLOGY LLC",
+    "contact": "",
+    "address": "Shop No. 2, Amman Street, Al Qusais\nDubai, United Arab Emirates",
+    "phone": "+971 56 389 4887",
+    "email": "",
+    "taxId": ""
+   },
+   "clientId": "",
+   "ref": "Upside Living",
+   "subject": "ANPR AMC renewal – Upside Living",
+   "deliveryAddress": "Upside Living (service at site)",
+   "payTerms": "",
+   "dueDays": 7,
+   "discount": 0,
+   "taxRate": 5,
+   "showBank": false,
+   "showSite": false,
+   "notes": "Site: Upside Living – ANPR system.",
+   "items": [
+    {"name": "Product support service – ANPR AMC renewal", "desc": "Annual maintenance contract (AMC) renewal for the ANPR system at Upside Living", "qty": 2, "unit": "Nos", "price": 1500, "photo": ""}
+   ]
+  }
+ ]
+}
