@@ -1042,3 +1042,53 @@ body,.main{background:var(--page)}
 .gpsnote{font-size:.8rem;margin-top:5px;line-height:1.35}
 .gpsnote a{color:var(--c-blue);font-weight:600}
 .gpsbox input#e-gpsTxt{border:0;background:transparent;padding:6px 0;box-shadow:none;outline:none;min-height:0}
+/* ===== Reports (service, call-out, assessment, delivery notes): professional typography and spacing =====
+   Headings in the display font (Montserrat by default), text in the body font (Source Sans 3), figures tabular. */
+.sheet.rep{font-size:10.5px;line-height:1.55;color:#22262b;gap:18px;font-variant-numeric:tabular-nums}
+.sheet.rep .co .nm{font-family:var(--f-display);font-weight:700;font-size:19px;letter-spacing:.03em;line-height:1.15}
+.sheet.rep .trn{font-family:var(--f-body);font-size:9px;font-weight:600;letter-spacing:.08em;padding:2px 8px}
+.sheet.rep .ct{font-size:9.5px;line-height:1.6}
+.sheet.rep .ct .adr{font-weight:600}
+.sheet.rep .ct b{font-family:var(--f-display);font-size:8px;letter-spacing:.08em}
+.sheet.rep .tbar{padding:13px 0}
+.sheet.rep .tbar .dt{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:.14em}
+.sheet.rep .tbar .dt:before{height:22px}
+.sheet.rep .nb .no{font-family:var(--f-display);font-weight:600;font-size:11px;letter-spacing:.16em}
+.sheet.rep .box{padding:13px 15px}
+.sheet.rep .box .k,.sheet.rep .dg span:nth-child(odd),.sheet.rep .words span{font-family:var(--f-display);font-size:7.5px;font-weight:600;letter-spacing:.14em;color:#80848b}
+.sheet.rep .dg span{line-height:16px;display:flex;align-items:center}.sheet.rep .dg span:nth-child(even){justify-content:flex-end}
+.sheet.rep .box .cn{font-family:var(--f-display);font-weight:700;font-size:13.5px;line-height:1.3;margin-bottom:4px}
+.sheet.rep .box .ad{font-size:10px;line-height:1.55}
+.sheet.rep .dg span:nth-child(even){font-size:10.5px;font-weight:600}
+.sheet.rep .subj{font-family:var(--f-display);font-size:12.5px;font-weight:700;line-height:1.4;padding:1px 0 1px 12px;border-left-width:3px}
+.sheet.rep .subj:before{display:block;content:"Subject";font-size:7.5px;letter-spacing:.14em;margin-bottom:3px}
+.sheet.rep .hh{font-family:var(--f-display);font-size:8.5px;font-weight:700;letter-spacing:.14em;color:var(--c);border-bottom:1.5px solid var(--c);padding-bottom:5px;margin-bottom:8px}
+.sheet.rep .note .hh{border:0;padding:0;margin-bottom:4px}
+.sheet.rep .svc{gap:28px}
+.sheet.rep .svc .terms,.sheet.rep .note .terms{font-size:10.5px;color:#30343a;line-height:1.6}
+.sheet.rep thead th,.sheet.rep tr.rephead th{font-family:var(--f-display);font-size:7.5px;letter-spacing:.14em;font-weight:700;padding:9px 8px}
+.sheet.rep tbody td{padding:10px 8px}
+.sheet.rep .it{font-size:11px;font-weight:600;line-height:1.4}
+.sheet.rep .idesc{font-size:10px;line-height:1.5;color:#5b6068}
+.sheet.rep td.n{font-family:var(--f-display);font-size:9px;font-weight:600}
+.sheet.rep .sn b{font-family:var(--f-display);font-size:7.5px}
+.sheet.rep .sn span{font-family:var(--f-body);font-size:9px;letter-spacing:.02em;font-weight:600}
+.sheet.rep .gps{font-family:var(--f-body);font-size:9.5px;letter-spacing:.01em}
+.sheet.rep .gps b{font-family:var(--f-display);font-size:7.5px;letter-spacing:.1em}
+.sheet.rep .st{font-family:var(--f-display);font-size:7.5px;letter-spacing:.06em;font-weight:600;padding:3px 9px}
+.sheet.rep .tot .tr{font-size:10px}
+.sheet.rep .findings{margin:2px 0 4px}
+.sheet.rep .findings h4{font-family:var(--f-display);font-size:11px;font-weight:700;color:var(--c);margin:15px 0 5px;padding-left:9px;border-left:3px solid var(--b);line-height:1.35;letter-spacing:.01em}
+.sheet.rep .findings h4:first-of-type{margin-top:4px}
+.sheet.rep .findings p{font-size:10.5px;line-height:1.62;color:#30343a;margin:0 0 6px}
+.sheet.rep .findings ul,.sheet.rep .findings ol{margin:2px 0 8px 20px}
+.sheet.rep .findings li{font-size:10.5px;line-height:1.55;color:#30343a;padding-left:3px;margin:2px 0}
+.sheet.rep .findings ol li::marker{color:var(--b);font-weight:700;font-family:var(--f-display);font-size:9.5px}
+.sheet.rep .findings ul li::marker{color:var(--b)}
+.sheet.rep .sig .ln{font-size:9.5px}
+.sheet.rep .sig .ln b{font-family:var(--f-display);font-weight:600;font-size:10px}
+.sheet.rep .ft{font-size:8.5px}
+.sheet.rep .stamp{font-family:var(--f-display);font-weight:700}
+.sheet.rep .dt2{font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:17px}
+.sheet.rep .as,.sheet.rep .pg,.sheet.rep .af figcaption b{font-family:var(--f-body)}
+.sheet.rep .af figcaption{font-size:10px}
