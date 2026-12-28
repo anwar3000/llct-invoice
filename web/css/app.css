@@ -1034,3 +1034,6 @@ body,.main{background:var(--page)}
 .sheet .findings p{margin:0 0 6px}
 .sheet .findings ul,.sheet .findings ol{margin:2px 0 8px 18px;padding:0}
 .sheet .findings li{margin:1px 0;break-inside:avoid}
+/* side menu: New button (opens the full create list, like the phone's + button) */
+.rail .rail-new{width:calc(100% - 8px);margin:4px 4px 10px;justify-content:center;gap:8px;min-height:42px;font-weight:650}
+.rail .rail-new svg{width:18px;height:18px}

@@ -756,6 +756,7 @@ function render(){
   const v=VIEWS[cur]?VIEWS[cur]():VIEWS.home();
   const logo='<img src="assets/mark.png" alt="">';
   app.innerHTML=`<div class="app"><aside class="rail"><div class="brand"><div class="mark">${logo}</div><div><b>${h(S.cfg.name)}</b><small>Invoicing</small></div></div>
+    <button class="btn primary rail-new" data-new>${I.plus}New</button>
     <nav class="navgrp">${nav.map(([k,l,ic,c])=>k==='grp'?`<div class="nav-grp">${h(l)}</div>`:k==='sep'?'<div class="nav-sep"></div>':`<button class="nav-btn c-${c||'slate'} ${cur===k||(S.params.from===k)?'on':''}" data-go="${k}"><span class="ni">${ic}</span>${l}</button>`).join('')}</nav>
     <div class="who"><div style="margin-bottom:10px">${themeSwitch()}</div>
       <div class="whocard"><span class="av">${h(initials(S.me.name))}</span><span style="min-width:0"><b>${h(S.me.name)}</b><small>${isAdmin()?'Admin':'Staff'}</small></span></div>
@@ -783,6 +784,12 @@ function bindCommon(root){
   $$('[data-ai]',root).forEach(b=>b.onclick=aiPanel);
   $$('[data-menu]',root).forEach(b=>b.onclick=()=>{const o=modal('Menu',`<div class="list card">${navItems().filter(n=>n[0]!=='sep'&&n[0]!=='grp').map(([k,l,ic])=>`<button class="li" data-g="${k}"><span class="ico q">${ic.replace('<svg','<svg width="18" height="18"')}</span><span class="t">${l}</span><span></span></button>`).join('')}<div class="li" style="cursor:default"><span class="ico q">◐</span><span class="t">Theme</span><span>${themeSwitch()}</span></div><button class="li" data-mi><span class="ico q">ME</span><span class="t">My contact details</span><span></span></button><button class="li" data-lo><span class="ico q">⏻</span><span class="t">Sign out (${h(S.me.name)})</span><span></span></button></div>`);$('[data-lo]',o).onclick=()=>{closeModal();logOut()};$('[data-mi]',o).onclick=profileForm;$$('[data-g]',o).forEach(b=>b.onclick=()=>go(b.dataset.g))});
   $$('[data-open]',root).forEach(b=>b.onclick=()=>go('view',{id:b.dataset.open}));
+}
+// Which kind of report: service report, call-out attendance report or assessment report.
+function reportPicker(){
+  const ks=[['service','Technician visit, work done and customer sign-off'],['callout','Call-out attended, work done and customer sign-off'],['assessment','Site / system assessment, findings and recommendations, with photos and sign-off']];
+  const o=modal('New report',`<div class="list card">${ks.map(([k,s])=>`<button class="li" data-rk="${k}"><span class="ico s">${REPORT[k].a}</span><span style="min-width:0"><div class="t">${h(REPORT[k].t)}</div><div class="s">${s}</div></span><span></span></button>`).join('')}</div>`);
+  $$('[data-rk]',o).forEach(b=>b.onclick=()=>{closeModal();go('edit',{type:'delivery',rt:b.dataset.rk})});
 }
 function newMenu(){
   const opts=[];
@@ -876,7 +883,7 @@ VIEWS.home=()=>{
   ${!(S.params.oq||'').trim()&&pend.length&&can('deliver')?`<div class="card"><div class="pad row"><h2 class="grow">Waiting to be delivered</h2><button class="btn sm" data-go="deliveries">All deliveries</button></div><div class="list">${pend.slice(0,5).map(docRow).join('')}</div></div>`:''}
   ${!(S.params.oq||'').trim()&&money4&&overdue.length?`<div class="card"><div class="pad"><h2>Overdue invoices</h2></div><div class="list">${overdue.slice(0,5).map(docRow).join('')}</div></div>`:''}`;
 };
-VIEWS_AFTER.home=()=>($$('[data-newt]').forEach(b=>b.onclick=e=>{e.stopPropagation();newDoc(b.dataset.newt)}),$('#ovq')&&(()=>{const i=$('#ovq');i.oninput=()=>{S.params.oq=i.value;clearTimeout(i._t);i._t=setTimeout(()=>{const p=i.selectionStart;render();const n=$('#ovq');n.focus();n.setSelectionRange(p,p)},220)};$('#ovq-x')&&($('#ovq-x').onclick=()=>{S.params.oq='';render()})})(),$('#dr-go')&&($('#dr-go').onclick=resumeDraft),$('#dr-x')&&($('#dr-x').onclick=async()=>{if(await confirmBox('Discard the unsaved document?','What you typed will be lost.','Discard')){clearDraft();render()}}),$$('[data-box]').forEach(b=>b.onclick=()=>go('docs',{tab:b.dataset.box})),$$('[data-q]').forEach(b=>b.onclick=()=>b.dataset.q==='service'?go('edit',{type:'delivery',rt:'service'}):go('edit',{type:b.dataset.q})));
+VIEWS_AFTER.home=()=>($$('[data-newt]').forEach(b=>b.onclick=e=>{e.stopPropagation();b.dataset.newt==='service'?reportPicker():newDoc(b.dataset.newt)}),$('#ovq')&&(()=>{const i=$('#ovq');i.oninput=()=>{S.params.oq=i.value;clearTimeout(i._t);i._t=setTimeout(()=>{const p=i.selectionStart;render();const n=$('#ovq');n.focus();n.setSelectionRange(p,p)},220)};$('#ovq-x')&&($('#ovq-x').onclick=()=>{S.params.oq='';render()})})(),$('#dr-go')&&($('#dr-go').onclick=resumeDraft),$('#dr-x')&&($('#dr-x').onclick=async()=>{if(await confirmBox('Discard the unsaved document?','What you typed will be lost.','Discard')){clearDraft();render()}}),$$('[data-box]').forEach(b=>b.onclick=()=>go('docs',{tab:b.dataset.box})),$$('[data-q]').forEach(b=>b.onclick=()=>b.dataset.q==='service'?go('edit',{type:'delivery',rt:'service'}):go('edit',{type:b.dataset.q})));
 
 // Document lists: quotations, invoices, service reports (incl. call-out), delivery notes — newest first.
 const DOC_TABS={
