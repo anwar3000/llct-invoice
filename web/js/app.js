@@ -1070,6 +1070,12 @@ function sendDoc(d){
 
 /* ----- editor ----- */
 let ED=null;
+// Reads a location typed or pasted by hand: "25.2048, 55.2708", "25.2048 55.2708", or a Google Maps link
+// (…/@25.2,55.3,17z, ?q=25.2,55.3, ?query=…, ll=…, or !3d25.2!4d55.3).
+function parseGPS(v){v=String(v||'');try{v=decodeURIComponent(v)}catch(e){}v=v.trim();const n='(-?\\d{1,3}(?:\\.\\d+)?)';let m;
+  const pats=[new RegExp('!3d'+n+'!4d'+n),new RegExp('@'+n+','+n),new RegExp('[?&](?:q|query|ll|destination|center)=(?:loc:)?'+n+'\\s*,\\s*'+n),new RegExp('^'+n+'\\s*[,; ]\\s*'+n+'$'),new RegExp(n+'\\s*,\\s*'+n)];
+  for(const re of pats){if((m=v.match(re))){const lat=+m[1],lng=+m[2];if(Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0))return {lat,lng}}}
+  return null}
 function newDraft(type,rt){
   const date=today();
   if(type==='purchase')return {...newDraft('quotation'),type:'purchase',number:nextNumber('purchase',date),validUntil:'',dueDate:addDays(date,7),client:{name:''},clientId:'',
@@ -1147,7 +1153,8 @@ VIEWS.edit=()=>{
   return `<div class="head"><div class="row"><button class="btn ghost sm" id="cx">${I.back}Cancel</button><div><h1>${d._new?'New':'Edit'} ${docTitle(d).replace('Tax ','').toLowerCase()}</h1><div class="sub num">${h(d.number)}</div></div></div><div class="row"><button class="btn primary" id="sv">Save</button></div></div>
   ${isDN?`<div class="card pad grid locard">
    <div class="grid g3"><label class="field"><span>Report type</span><select id="e-reportType">${Object.entries(REPORT).map(([k,r])=>`<option value="${k}" ${(d.reportType||'delivery')===k?'selected':''}>${h(r.t)}</option>`).join('')}</select></label>
-    <div class="field" style="grid-column:span 2"><span>Location (GPS)</span><div class="gpsbox"><span id="gps-txt">${ED._gpsBusy?'Getting your location…':hasGPS(d.gps)?`<b class="num">${fmtGPS(d.gps)}</b> <span class="muted">±${h(d.gps.acc||0)} m</span>`:ED._gpsErr==='denied'?'<span style="color:var(--bad)">Location blocked. Allow location for this app, then tap Get location.</span>':ED._gpsErr?'<span style="color:var(--bad)">Location not available. Move outside or turn on GPS.</span>':'<span class="muted">Not captured yet</span>'}</span><button class="btn sm" id="gps-go" type="button">${hasGPS(d.gps)?'Refresh':'Get location'}</button></div></div></div>
+    <div class="field" style="grid-column:span 2"><span>Location (GPS)</span><div class="gpsbox"><input id="e-gpsTxt" class="num" autocomplete="off" placeholder="25.2048, 55.2708 — or paste a Google Maps link" value="${hasGPS(d.gps)?h((+d.gps.lat).toFixed(6)+', '+(+d.gps.lng).toFixed(6)):''}"><button class="btn sm" id="gps-go" type="button">${hasGPS(d.gps)?'Refresh':'Get location'}</button></div>
+     <div id="gps-txt" class="gpsnote">${ED._gpsBusy?'Getting your location…':ED._gpsErr==='denied'?'<span style="color:var(--bad)">Location blocked. Allow location for this app, then tap Get location — or type the location above.</span>':ED._gpsErr?'<span style="color:var(--bad)">Location not available. Move outside or turn on GPS — or type the location above.</span>':hasGPS(d.gps)?`<span class="muted">${d.gps.manual?'Entered by hand':`From this device · ±${h(d.gps.acc||0)} m`}</span> · <a href="https://www.google.com/maps?q=${h((+d.gps.lat).toFixed(6)+','+(+d.gps.lng).toFixed(6))}" target="_blank" rel="noopener">Open in Google Maps</a>`:'<span class="muted">Not captured yet — tap Get location, or type / paste the location</span>'}</div></div></div>
    ${hasGPS(d.gps)?((ED._near||[]).length?`<div class="near"><span class="label">Nearby</span>${ED._near.map((m,k)=>`<button type="button" class="nchip ${ED._picked===k?'on':''}" data-near="${k}"><b>${h(m.client?m.client.name:'Site not linked to a client')}</b><span>${h(m.site||'Saved place')} · ${fmtDist(m.dist)}</span></button>`).join('')}</div>`
      :`<div class="muted" style="font-size:.84rem">No saved client at this spot. Pick a client below or add a new one. This place will be remembered for them.</div>`):''}
   </div>`:''}
@@ -1343,6 +1350,14 @@ VIEWS_AFTER.edit=()=>{
       if(!ED.deliveryAddress&&ED._near[0]&&ED._near[0].site)ED.deliveryAddress=ED._near[0].site;
       render()};
     $('#gps-go').onclick=locate;
+    // typed or pasted location: coordinates or a Google Maps link
+    const gt=$('#e-gpsTxt');if(gt){gt.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();gt.blur()}};
+      gt.onchange=()=>{const v=gt.value.trim();readEditor();
+        if(!v){ED.gps=null;ED._near=[];ED._picked=-1;render();return}
+        const g=parseGPS(v);if(!g){toast('Could not read that location. Type coordinates like 25.2048, 55.2708 or paste a full Google Maps link (short maps.app.goo.gl links cannot be read — open them and copy the coordinates).',true);return}
+        ED.gps={lat:g.lat,lng:g.lng,acc:0,manual:true,at:new Date().toISOString()};ED._gpsErr='';ED._near=nearby(ED.gps);ED._picked=-1;
+        const k=ED._near.findIndex(m=>m.client);if(!ED.clientId&&k>=0){applyNear(k,true);return}
+        render();toast('Location set')}}
     $$('[data-near]').forEach(b=>b.onclick=()=>applyNear(+b.dataset.near));
     $('#e-reportType').onchange=()=>{readEditor();const st=rep(ED).st;ED.items.forEach(i=>{if(i.status&&!st.includes(i.status))i.status=st[0]});
       if(ED._new&&ED._auto)ED.number=nextNumber(ED.type,ED.date,ED.reportType);render()};

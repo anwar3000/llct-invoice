@@ -1037,3 +1037,8 @@ body,.main{background:var(--page)}
 /* side menu: New button (opens the full create list, like the phone's + button) */
 .rail .rail-new{width:calc(100% - 8px);margin:4px 4px 10px;justify-content:center;gap:8px;min-height:42px;font-weight:650}
 .rail .rail-new svg{width:18px;height:18px}
+/* editable GPS location in report forms */
+.gpsbox input#e-gpsTxt{flex:1;min-width:0;font-family:var(--f-mono)}
+.gpsnote{font-size:.8rem;margin-top:5px;line-height:1.35}
+.gpsnote a{color:var(--c-blue);font-weight:600}
+.gpsbox input#e-gpsTxt{border:0;background:transparent;padding:6px 0;box-shadow:none;outline:none;min-height:0}
