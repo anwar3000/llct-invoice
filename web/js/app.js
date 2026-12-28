@@ -63,7 +63,21 @@ const REPORT={
   service:{t:'Service Report',a:'SR',p:'SRV',who:'Customer',sign:'Customer confirmation',ok:'Work completed to satisfaction. Thank you for your acceptance.',ty:'Thank you for confirming our service visit.',done:'Report signed',act:'Sign off: customer signature',photos:'Site photos',
     st:['Completed','Rectified','Working','Attended','Repaired','Replaced','Need replacement','Pending parts','Not checked','Follow-up required']},
   callout:{t:'Call-out Attendance Report',a:'CO',p:'COR',who:'Customer',sign:'Customer confirmation',ok:'Call-out attended. Thank you for your acceptance.',ty:'Thank you for confirming our call-out attendance.',done:'Report signed',act:'Sign off: customer signature',photos:'Site photos',
-    st:['Attended','Completed','Rectified','Working','Temporary fix','Need replacement','Pending parts','Not checked','Follow-up required']}};
+    st:['Attended','Completed','Rectified','Working','Temporary fix','Need replacement','Pending parts','Not checked','Follow-up required']},
+  // System assessment / site survey: findings and recommended actions, with the same photos and customer sign-off as a service report.
+  assessment:{t:'Assessment Report',a:'AR',p:'ASR',who:'Customer',sign:'Customer acknowledgement',ok:'Assessment report received and acknowledged. Thank you.',ty:'Thank you for acknowledging our assessment report.',done:'Report signed',act:'Sign off: customer acknowledgement',photos:'Site photos',
+    st:['Observed','Action required','Critical','Recommended','In progress','Completed','Monitoring','Not checked']}};
+// Findings text for assessment reports: "## Heading" lines, "- " / "• " bullets, "1. " numbered steps, blank line = new paragraph.
+function findingsHtml(t){const out=[];let list=null,para=[];
+  const flushP=()=>{if(para.length){out.push(`<p>${h(para.join(' '))}</p>`);para=[]}};
+  const flushL=()=>{if(list){out.push(`<${list.t}>${list.i.map(x=>`<li>${h(x)}</li>`).join('')}</${list.t}>`);list=null}};
+  String(t||'').replace(/\r/g,'').split('\n').forEach(raw=>{const l=raw.trim();let m;
+    if(!l){flushP();flushL();return}
+    if((m=l.match(/^#{1,3}\s+(.*)$/))){flushP();flushL();out.push(`<h4>${h(m[1])}</h4>`);return}
+    if((m=l.match(/^[-•*]\s+(.*)$/))){flushP();if(!list||list.t!=='ul'){flushL();list={t:'ul',i:[]}}list.i.push(m[1]);return}
+    if((m=l.match(/^\d{1,2}[.)]\s+(.*)$/))){flushP();if(!list||list.t!=='ol'){flushL();list={t:'ol',i:[]}}list.i.push(m[1]);return}
+    flushL();para.push(l)});
+  flushP();flushL();return out.join('')}
 const rep=d=>REPORT[(d&&d.reportType)||'delivery']||REPORT.delivery;
 // Advance proforma invoice: an invoice-type document with kind 'proforma' that asks the client for an advance.
 // It is not a tax invoice, so it never counts as billed, receivable or on the client statement.
@@ -543,7 +557,8 @@ function _renderSheet(d){
     ${isDN&&(d.deliveryAddress||hasGPS(d.gps))?`<div class="k" style="margin-top:8px">Site / location</div>${d.deliveryAddress?`<div style="white-space:pre-line">${h(d.deliveryAddress)}</div>`:''}${hasGPS(d.gps)?`<div class="gps"><b>GPS</b> ${fmtGPS(d.gps)}</div>`:''}`:''}</div></div>
     ${detHtml(det)}</div>
   ${d.subject?`<div class="subj">${h(d.subject)}</div>`:''}
-  ${isSvc&&(d.complaint||d.workDone)?`<div class="svc">${d.complaint?`<div><div class="hh">Complaint / request</div><div class="terms">${h(d.complaint)}</div></div>`:''}${d.workDone?`<div><div class="hh">Work carried out</div><div class="terms">${h(d.workDone)}</div></div>`:''}</div>`:''}
+  ${isSvc&&(d.complaint||d.workDone)?(()=>{const asr=d.reportType==='assessment';return `<div class="svc">${d.complaint?`<div><div class="hh">${asr?'Scope / purpose of visit':'Complaint / request'}</div><div class="terms">${h(d.complaint)}</div></div>`:''}${d.workDone?`<div><div class="hh">Work carried out</div><div class="terms">${h(d.workDone)}</div></div>`:''}</div>`})():''}
+  ${d.reportType==='assessment'&&d.findings?`<div class="findings"><div class="hh">Assessment &amp; findings</div>${findingsHtml(d.findings)}</div>`:''}
   ${rows||!isSvc?`<table><thead>${head}</thead><tbody>${rows||`<tr><td colspan="8" style="color:#999;text-align:center;padding:20px">No items</td></tr>`}</tbody></table>`:''}
   ${(()=>{const words=showPrice&&(isDN||showWords(d))?`<div class="words">${isPrem()?`<span class="wico">${ico('doc',c.charcoal)}</span>`:''}<span>${pf?'Advance in words':'Amount in words'}</span><b>${h(numWords(pf?adv.amt:t.total))}</b></div>`:'';
     return `<div class="foot"><div class="fl">${d.notes?`<div class="note"><div class="hh">Notes</div><div class="terms">${h(d.notes)}</div></div>`:''}${stamp?`<div>${stamp}</div>`:''}${isPrem()?words:''}</div>${totalsHtml}</div>${isPrem()?'':words}`})()}
@@ -775,11 +790,12 @@ function newMenu(){
   if(can('invoice'))opts.push(['invoice','Invoice','Bill a client, track payment']);
   if(can('invoice'))opts.push(['proforma','Advance proforma invoice','Ask the client for an advance before the work']);
   if(can('delivery'))opts.push(['service','Service report','Technician visit, work done and customer sign-off']);
+  if(can('delivery'))opts.push(['assessment','Assessment report','Site / system assessment, findings and recommendations, with photos and sign-off']);
   if(can('delivery'))opts.push(['delivery','Delivery note','Items, serial numbers and signature']);
   if(can('purchase'))opts.push(['purchase','Purchase order','Order goods or services from a supplier']);
   if(can('payments'))opts.push(['payment','Payment received','Record money from a client']);
   if(!opts.length){toast('You don\'t have permission to create documents.',true);return}
-  const o=modal('Create new',`<div class="list card">${opts.map(([k,t,s])=>`<button class="li" data-k="${k}"><span class="ico ${k==='payment'?'p':k==='service'?'s':k==='proforma'?'pf':TYPE[k].c}">${k==='payment'?'PAY':k==='service'?REPORT.service.a:k==='proforma'?PF.a:TYPE[k].a}</span><span style="min-width:0"><div class="t">${t}</div><div class="s">${s}</div></span><span></span></button>`).join('')}</div>`);
+  const o=modal('Create new',`<div class="list card">${opts.map(([k,t,s])=>`<button class="li" data-k="${k}"><span class="ico ${k==='payment'?'p':k==='service'||k==='assessment'?'s':k==='proforma'?'pf':TYPE[k].c}">${k==='payment'?'PAY':k==='service'||k==='assessment'?REPORT[k].a:k==='proforma'?PF.a:TYPE[k].a}</span><span style="min-width:0"><div class="t">${t}</div><div class="s">${s}</div></span><span></span></button>`).join('')}</div>`);
   $$('[data-k]',o).forEach(b=>b.onclick=()=>{closeModal();const k=b.dataset.k;k==='payment'?paymentForm():newDoc(k)});
 }
 
@@ -870,8 +886,8 @@ const DOC_TABS={
   service:{p:'Service reports',one:'service report',f:d=>d.type==='delivery'&&(d.reportType||'delivery')!=='delivery',ok:()=>seesAllDN()||can('viewAll')},
   delivery:{p:'Delivery notes',one:'delivery note',f:d=>d.type==='delivery'&&(d.reportType||'delivery')==='delivery',ok:()=>seesAllDN()||can('viewAll')},
   purchase:{p:'Purchase orders',one:'purchase order',f:isPO,ok:()=>can('purchase')}};
-const newDoc=t=>t==='service'?go('edit',{type:'delivery',rt:'service'}):t==='proforma'?go('edit',{type:'invoice',rt:'proforma'}):go('edit',{type:t});
-const canNew=t=>t==='service'||t==='delivery'?can('delivery'):t==='proforma'?can('invoice'):can(t);
+const newDoc=t=>t==='service'||t==='assessment'?go('edit',{type:'delivery',rt:t}):t==='proforma'?go('edit',{type:'invoice',rt:'proforma'}):go('edit',{type:t});
+const canNew=t=>t==='service'||t==='assessment'||t==='delivery'?can('delivery'):t==='proforma'?can('invoice'):can(t);
 const DOC_PER=[['all','All time'],['tm','This month'],['lm','Last month'],['3m','Last 3 months'],['ty','This year'],['ly','Last year']];
 function perRange(k){const t=today(),y=+t.slice(0,4),m=+t.slice(5,7),ym=(Y,M)=>{while(M<1){M+=12;Y--}return `${Y}-${String(M).padStart(2,'0')}`},end=(Y,M)=>{const d=new Date(Date.UTC(Y,M,0));return d.toISOString().slice(0,10)};
   if(k==='tm')return [ym(y,m)+'-01',t];if(k==='lm'){const s=ym(y,m-1);return [s+'-01',end(+s.slice(0,4),+s.slice(5,7))]}
@@ -1080,8 +1096,12 @@ function dnHead(d){const svc=(d.reportType||'delivery')!=='delivery';
    ${svc?`<div class="timerow">
      <label class="field"><span>Time in</span><div class="row" style="flex-wrap:nowrap;gap:6px"><input type="time" id="e-timeIn" value="${h(d.timeIn||'')}"><button class="btn sm" type="button" data-now="e-timeIn">Now</button></div></label>
      <label class="field"><span>Time out</span><div class="row" style="flex-wrap:nowrap;gap:6px"><input type="time" id="e-timeOut" value="${h(d.timeOut||'')}"><button class="btn sm" type="button" data-now="e-timeOut">Now</button></div></label></div>
-    <label class="field"><span>Complaint / request</span><textarea id="e-complaint" class="bigta" rows="4" placeholder="What the customer reported or asked for">${h(d.complaint||'')}</textarea></label>
-    <label class="field"><span>Work carried out</span><textarea id="e-workDone" class="bigta tall" rows="7" placeholder="What was checked, repaired, replaced or configured">${h(d.workDone||'')}</textarea></label>`:''}
+    ${d.reportType==='assessment'?`<label class="field"><span>Scope / purpose of visit</span><textarea id="e-complaint" class="bigta" rows="3" placeholder="e.g. Assessment of NVR, VMS and CCTV infrastructure">${h(d.complaint||'')}</textarea></label>
+    <label class="field"><span>Assessment &amp; findings</span><textarea id="e-findings" class="bigta tall" rows="18" placeholder="## 1. Section heading&#10;Paragraph text…&#10;- bullet point&#10;1. numbered step">${h(d.findings||'')}</textarea>
+     <small class="muted">Start a line with <b>##</b> for a heading, <b>-</b> for a bullet, <b>1.</b> for a numbered step. Leave a blank line between paragraphs.</small></label>
+    <label class="field"><span>Work carried out (optional)</span><textarea id="e-workDone" class="bigta" rows="4" placeholder="Anything already done on this visit">${h(d.workDone||'')}</textarea></label>`
+    :`<label class="field"><span>Complaint / request</span><textarea id="e-complaint" class="bigta" rows="4" placeholder="What the customer reported or asked for">${h(d.complaint||'')}</textarea></label>
+    <label class="field"><span>Work carried out</span><textarea id="e-workDone" class="bigta tall" rows="7" placeholder="What was checked, repaired, replaced or configured">${h(d.workDone||'')}</textarea></label>`}`:''}
    <details class="moredet" ${ED&&ED._more?'open':''}><summary>More details <span class="muted">— reference, ${svc?'technician, ':'delivery person, '}contact</span></summary>
     <div class="grid g4 ed-top" style="margin-top:10px">
      <label class="field"><span>LPO / reference</span><input id="e-ref" value="${h(d.ref)}"></label>
@@ -1179,7 +1199,7 @@ VIEWS.edit=()=>{
 function readEditor(){
   const d=ED;
   if($('#po-name'))d.client={...(d.client||{}),name:$('#po-name').value.trim(),contact:$('#po-contact').value.trim(),address:$('#po-address').value.trim(),phone:$('#po-phone').value.trim(),email:$('#po-email').value.trim(),taxId:$('#po-trn').value.trim()};
-  ['number','date','dueDate','validUntil','ref','salesperson','subject','deliveryAddress','payTerms','notes','terms','discount','taxRate','reportType','contactName','contactMobile','contactEmail','technician','timeIn','timeOut','complaint','workDone'].forEach(k=>{const el=$('#e-'+k);if(el)d[k]=el.type==='number'?(+el.value||0):el.value});
+  ['number','date','dueDate','validUntil','ref','salesperson','subject','deliveryAddress','payTerms','notes','terms','discount','taxRate','reportType','contactName','contactMobile','contactEmail','technician','timeIn','timeOut','complaint','workDone','findings'].forEach(k=>{const el=$('#e-'+k);if(el)d[k]=el.type==='number'?(+el.value||0):el.value});
   $$('.items [data-i]').forEach(row=>{const it=d.items[+row.dataset.i];$$('[data-f]',row).forEach(el=>{it[el.dataset.f]=el.type==='number'?(el.value===''?'':+el.value):el.value})});
   readAtts(d.attachments||[],'att');
   if($('#e-trn'))d.clientTrn=$('#e-trn').value.trim();
