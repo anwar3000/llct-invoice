@@ -700,27 +700,35 @@ function decoratePages(pdf,meta,MT,MB){
   }
 }
 // Page breaks: keep rows, totals, terms and signatures whole, and repeat table headings on new pages.
-function paginate(root,pageH){
-  const top0=()=>root.getBoundingClientRect().top;
-  const els=$$('.pdfdoc > .sheet, .sheet > *:not(table), .sheet > table > tbody > tr',root);
+// From page 2 on, content starts TOP2 px (about two lines) below the top of the page, clear of the running header.
+// Findings paragraphs, headings and list items are kept whole too, so no line is cut across pages.
+function paginate(root,pageH,TOP2=28){
+  const top0=()=>root.getBoundingClientRect().top,pos=e=>e.getBoundingClientRect().top-top0();
+  const els=$$('.pdfdoc > .sheet, .sheet > *:not(table), .sheet > table > tbody > tr, .sheet > .findings > *, .sheet > .findings > ul > li, .sheet > .findings > ol > li',root);
+  // put a spacer before `target` so that `anchor` (the first thing after the spacer) starts at `dest`
+  const push=(target,dest,isTr)=>{
+    const sp=document.createElement(isTr?'tr':'div');sp.className='pgsp';
+    if(isTr)sp.innerHTML='<td colspan="20" style="height:0;padding:0;border:0;background:#fff"></td>';else sp.style.cssText='height:0;margin:0;padding:0';
+    const cell=isTr?sp.firstChild:sp;target.parentNode.insertBefore(sp,target);
+    let anchor=target;
+    if(isTr){const hd=target.closest('table').querySelector('thead tr');if(hd){const rh=hd.cloneNode(true);rh.className='rephead';target.parentNode.insertBefore(rh,target);anchor=rh}}
+    let hgt=Math.max(0,dest-pos(anchor));cell.style.height=hgt+'px';
+    hgt=Math.max(0,hgt+dest-pos(anchor));cell.style.height=hgt+'px'};
   els.forEach((el,i)=>{
+    if(!el.isConnected||el.classList.contains('pgsp'))return;
     const r=el.getBoundingClientRect(),t=r.top-top0(),b=r.bottom-top0();
     if(el.classList.contains('sheet')){ // each extra sheet (attachments) starts on a new page
       if(i>0&&t%pageH>1){const sp=document.createElement('div');sp.style.height=(Math.ceil(t/pageH)*pageH-t)+'px';el.parentNode.insertBefore(sp,el)}return}
     if(r.height<2||r.height>pageH*0.85)return;
-    if(Math.floor(t/pageH)===Math.floor((b-1)/pageH))return;
-    const pad=(Math.floor(t/pageH)+1)*pageH-t;
-    if(el.tagName==='TR'){
-      const sp=document.createElement('tr');sp.className='pgsp';sp.innerHTML=`<td colspan="20" style="height:${pad}px;padding:0;border:0;background:#fff"></td>`;
-      el.parentNode.insertBefore(sp,el);
-      const hd=el.closest('table').querySelector('thead tr');if(hd){const rh=hd.cloneNode(true);rh.className='rephead';el.parentNode.insertBefore(rh,el)}
-    }else{
-      // signatures never sit alone: take the terms / bank block (or amount in words) to the new page with them
-      let target=el,tt=t;
-      if(el.classList.contains('sigs')){let pv=el.previousElementSibling;while(pv&&(pv.classList.contains('pgsp')||pv.getBoundingClientRect().height<2))pv=pv.previousElementSibling;
-        if(pv&&pv.matches('.info,.words,.svc')){const pt=pv.getBoundingClientRect().top-top0();if(b-pt<pageH*0.8){target=pv;tt=pt}}}
-      const pad2=(Math.floor(tt/pageH)+1)*pageH-tt;
-      const gap=parseFloat(getComputedStyle(target.parentNode).rowGap)||0;const sp=document.createElement('div');sp.className='pgsp';sp.style.height=Math.max(0,pad2-gap+6)+'px';target.parentNode.insertBefore(sp,target)}
+    const pg=Math.floor(t/pageH),crosses=pg!==Math.floor((b-1)/pageH),inTop=pg>0&&t-pg*pageH<TOP2;
+    if(!crosses&&!inTop)return;
+    const isTr=el.tagName==='TR';
+    if(!crosses){push(el,pg*pageH+TOP2,isTr);return}
+    // signatures never sit alone: take the terms / bank block (or amount in words) to the new page with them
+    let target=el,tt=t;
+    if(el.classList.contains('sigs')){let pv=el.previousElementSibling;while(pv&&(pv.classList.contains('pgsp')||pv.getBoundingClientRect().height<2))pv=pv.previousElementSibling;
+      if(pv&&pv.matches('.info,.words,.svc')){const pt=pos(pv);if(b-pt<pageH*0.8){target=pv;tt=pt}}}
+    push(target,(Math.floor(tt/pageH)+1)*pageH+TOP2,isTr);
   });
 }
 async function openAttachment(a){
