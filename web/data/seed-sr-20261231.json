@@ -1,0 +1,23 @@
+{
+ "id": "sr-20261231",
+ "note": "Service report: supply and installation of 8 HDMI cables.",
+ "clients": [
+  {"name": "Upside Living", "creditDays": 0, "openingBalance": 0}
+ ],
+ "docs": [
+  {
+   "type": "delivery",
+   "reportType": "service",
+   "clientName": "Upside Living",
+   "subject": "Supply & Installation of 8 HDMI Cables",
+   "complaint": "Scope of Work: Supply & Installation of 8 HDMI Cables",
+   "workDone": "1. Supplied 8 HDMI cables.\n2. Completed installation and routing of HDMI cables.\n3. Connected HDMI cables between the respective source devices and displays.\n4. Configured display settings and resolution.\n5. Verified HDMI signal transmission and display output.\n6. Tested all connections to ensure proper functionality.\n\nStatus: HDMI cable installation, connectivity testing and display configuration completed successfully.",
+   "technician": "",
+   "timeIn": "",
+   "timeOut": "",
+   "items": [
+    {"name": "HDMI cable", "desc": "Supplied, installed and routed between source devices and displays\nDisplay settings and resolution configured; signal output tested", "qty": 8, "unit": "pcs", "status": "Completed", "photo": ""}
+   ]
+  }
+ ]
+}
